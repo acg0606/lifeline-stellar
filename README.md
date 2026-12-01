@@ -2,7 +2,7 @@
 
 A beneficiary opens a private recovery circle. Four demo supporters each receive a credential with an allowance of 1–100 voting credits. A supporter chooses between two registered needs. Soroban verifies eligibility and weight and counts each credential once per round. The React interface lets reviewers verify a public sample in their browser and inspect confirmed testnet receipts.
 
-[Watch the 55-second demo in Portuguese](demo/lifeline-stellar.mp4).
+[Open the live Stellar app](https://acg0606.github.io/lifeline-stellar/) · [Watch the 55-second demo in Portuguese](https://acg0606.github.io/lifeline-stellar/demo/lifeline-stellar.mp4)
 
 The public [testnet receipt log](evidence/1795727221965.json) records the accepted ballot, altered ballot and replay. The [Caatinga friction log](FRICTION.md) documents the build and deploy observations.
 
