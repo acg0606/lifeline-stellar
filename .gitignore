@@ -1,8 +1,0 @@
-node_modules/
-target/
-.artifacts/
-circuits/input.json
-.local/
-.env*
-test_snapshots/
-dist/
