@@ -1,138 +1,873 @@
-import React, { useState } from 'react';
+import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
-  ArrowDown, ArrowRight, ArrowUpRight, BusFront, Check, ChevronDown, CircleAlert,
-  CircleCheck, CircleX, ExternalLink, Fingerprint, Globe2, Lightbulb,
-  Link2, LoaderCircle, LockKeyhole, Network, Repeat2, ShieldCheck,
+  ArrowRight,
+  Check,
+  Coins,
+  Copy,
+  ExternalLink,
+  Flag,
+  RefreshCw,
+  Share2,
+  Sparkles,
 } from 'lucide-react';
-import sample from './ballot.json';
-import circleWide from './assets/circle-wide.webp';
-import circleSmall from './assets/circle-small.webp';
+import {
+  createCircle,
+  inviteURL,
+  nullifier,
+  prove,
+  readInvite,
+} from './game/round';
+import { change, load, watch } from './game/store';
+import { Home, RoleBar, Score, Steps, Title, Top } from './game/design';
 import './style.css';
-
-const rounds = Object.values(import.meta.glob('../evidence/*.json', { eager: true, import: 'default' }));
-const round = rounds.find(item => String(item.cycle) === sample.signals[3]);
-const options = [{ name: 'Conta de luz', Icon: Lightbulb }, { name: 'Transporte', Icon: BusFront }];
+const Archive = lazy(() => import('./Archive'));
+const net = () => import('./game/network');
 const explorer = 'https://stellar.expert/explorer/testnet';
-const outcomes = {
-  valid: { label: 'Voto aceito', Icon: CircleCheck, tone: 'accepted' },
-  invalid: { label: 'Prova inválida rejeitada', Icon: CircleX, tone: 'rejected' },
-  repeat: { label: 'Voto repetido bloqueado', Icon: Repeat2, tone: 'replayed' },
+const pageHash = {
+  home: 'vila',
+  owner: 'beneficiario',
+  donor: 'doador',
+  archive: 'arquivo',
 };
-const feedback = {
-  valid: { text: 'Prova válida para a conta de luz.', Icon: CircleCheck },
-  invalid: { text: 'Prova inválida para transporte. O destino faz parte do voto.', Icon: CircleX },
-  error: { text: 'Falha ao verificar a prova. Tente novamente.', Icon: CircleAlert },
-};
-
-function Header() {
-  return <header className="site-header"><div className="frame masthead">
-    <a className="brand" href="#inicio" aria-label="Lifeline, início"><span className="brand-icon" aria-hidden="true"><Link2/></span>Lifeline</a>
-    <nav aria-label="Navegação da rodada"><a href="#verificacao">Verificação</a><a href="#recibos">Recibos</a></nav>
-    <span className="network"><Network size={15} aria-hidden="true"/> Stellar Testnet</span>
-  </div></header>;
+const byHash = () =>
+  Object.keys(pageHash).find((k) => '#' + pageHash[k] === location.hash) ||
+  (location.hash.startsWith('#entrada=')
+    ? 'donor'
+    : ['#recibos', '#verificacao'].includes(location.hash)
+      ? 'archive'
+      : 'home');
+function txt(form, key) {
+  const s = String(new FormData(form).get(key) || '').trim();
+  if (!s || s.length > 64)
+    throw Error('Preencha todos os campos com até 64 caracteres.');
+  return s;
 }
-
-function Intro() {
-  return <section className="hero" aria-labelledby="titulo">
-    <picture className="hero-art"><source media="(max-width: 600px)" srcSet={circleSmall}/><img src={circleWide} width="1100" height="733" alt="" fetchPriority="high"/></picture>
-    <div className="hero-copy"><p className="eyebrow"><span aria-hidden="true"/>Rodada de demonstração</p>
-      <h1 id="titulo">Círculo de apoio</h1>
-      <p className="hero-description">Qual despesa o círculo decidiu priorizar? Confira a prova do voto e o resultado registrado na rede.</p>
-      <a className="hero-action" href="#verificacao">Conferir um voto <ArrowDown size={16} aria-hidden="true"/></a>
-    </div>
-  </section>;
+function Field({ label, name, placeholder, max = 64 }) {
+  return (
+    <label className="field">
+      {label}
+      <input
+        required
+        maxLength={max}
+        name={name}
+        placeholder={placeholder}
+        autoComplete="off"
+      />
+    </label>
+  );
 }
-
-function ProofPanel() {
-  const [choice, setChoice] = useState(0);
-  const [status, setStatus] = useState('ready');
-  const message = feedback[status];
-  const busy = status === 'checking';
-  async function verify(event) {
-    event.preventDefault();
-    if (busy) return;
-    setStatus('checking');
-    try {
-      const { groth16 } = await import('snarkjs');
-      const signals = [...sample.signals];
-      signals[4] = sample.needs[choice];
-      const accepted = await groth16.verify(sample.vk, signals, sample.proof);
-      setStatus(accepted ? 'valid' : 'invalid');
-    } catch { setStatus('error'); }
-  }
-  return <section id="verificacao" tabIndex="-1" className="panel proof" aria-labelledby="proof-heading">
-    <div className="section-label"><Fingerprint size={16} aria-hidden="true"/> No seu dispositivo</div>
-    <h2 id="proof-heading">Verificar a prova</h2>
-    <p className="summary">A prova foi gerada para a conta de luz. Escolha uma despesa para conferir se ela corresponde ao voto.</p>
-    <form onSubmit={verify}><fieldset disabled={busy}><legend>Despesa informada</legend>
-      <div className="choices">{options.map(({ name, Icon }, i) =>
-        <label key={name} className="choice">
-          <input type="radio" name="despesa" checked={choice === i} onChange={() => { setChoice(i); setStatus('ready'); }}/>
-          <span className="choice-content"><Icon size={20} aria-hidden="true"/><span>{name}</span>
-            <span className="choice-mark" aria-hidden="true">{choice === i && <Check size={11} strokeWidth={3}/>}</span>
-          </span>
-        </label>
-      )}</div>
-    </fieldset>
-      <button className="verify" type="submit" disabled={busy}>{busy ? <LoaderCircle className="spinner" size={18}/> : <ShieldCheck size={18}/>}
-        {busy ? 'Verificando…' : 'Verificar prova localmente'}</button>
+function Profile({ role, onSubmit, busy }) {
+  return (
+    <form className="pane form" onSubmit={onSubmit}>
+      <div className="micro">FICHA DE PERSONAGEM</div>
+      <h2>Cadastre seu personagem</h2>
+      <p>Escolha o apelido que vai aparecer neste aparelho.</p>
+      <Field
+        label="Seu apelido"
+        name="alias"
+        placeholder={role === 'owner' ? 'Ex. Lia' : 'Ex. Nico'}
+        max={30}
+      />
+      <button disabled={busy} className="primary">
+        Cadastrar {role === 'owner' ? 'beneficiário' : 'doador'} <ArrowRight />
+      </button>
     </form>
-    <div role="status" aria-live="polite" aria-atomic="true">
-      {message && <div className={'feedback ' + status}><message.Icon size={18} aria-hidden="true"/>{message.text}</div>}
-    </div>
-  </section>;
+  );
 }
-
-function ResultPanel() {
-  const [first, second] = round?.tally ?? [0, 0];
-  const total = first + second;
-  const share = total ? first / total * 100 : 0;
-  return <section className="panel result" aria-labelledby="result-heading">
-    <div className="section-label"><Network size={16} aria-hidden="true"/> Resultado na rede</div>
-    <h2 id="result-heading">Decisão do círculo</h2>
-    {round ? <>
-      <div className="result-meta"><span className="closed"><span/>Rodada encerrada</span><span>Créditos fictícios</span></div>
-      <div className="scores">{options.map(({ name, Icon }, i) => <div className={'score score-' + i} key={name}>
-        <span className="score-number">{round.tally[i]}</span><span className="score-name"><Icon size={15} aria-hidden="true"/>{name}</span>
-      </div>)}</div>
-      <div className="share-track" aria-hidden="true"><span style={{width: share + '%'}}/></div>
-      <a className="text-link" href="#recibos">Ver recibos da rodada <ArrowRight size={16} aria-hidden="true"/></a>
-    </> : <p className="summary">Esta amostra ainda não tem recibos de transações confirmadas.</p>}
-  </section>;
+function CircleForm({ onSubmit, busy }) {
+  return (
+    <form className="pane form" onSubmit={onSubmit}>
+      <div className="micro">NOVA MISSÃO</div>
+      <h2>Monte seu círculo</h2>
+      <p>
+        Cadastre duas despesas diferentes. Os doadores vão escolher qual
+        priorizar.
+      </p>
+      <Field
+        label="Nome do círculo"
+        name="circle"
+        placeholder="Ex. Círculo da Lia"
+      />
+      <div className="two">
+        <Field
+          label="Primeira despesa"
+          name="a"
+          placeholder="Ex. Conta de luz"
+        />
+        <Field label="Segunda despesa" name="b" placeholder="Ex. Transporte" />
+      </div>
+      <button className="primary" disabled={busy}>
+        Abrir votação <Flag />
+      </button>
+    </form>
+  );
 }
-
-function ReceiptSection() {
-  const receipts = round?.receipts.filter(item => outcomes[item.label]) ?? [];
-  return <section className="receipts" id="recibos" tabIndex="-1" aria-labelledby="receipts-heading">
-    <div className="receipt-intro"><div className="section-label"><Link2 size={16} aria-hidden="true"/> Stellar Testnet</div>
-      <h2 id="receipts-heading">Recibos da rodada</h2>
-      <p className="summary">Abra cada transação para conferir o que o contrato registrou.</p>
-      {round && <a className="contract-link" href={explorer + '/contract/' + round.contractId} target="_blank" rel="noreferrer">
-        Ver contrato <ArrowUpRight size={14} aria-hidden="true"/></a>}
-    </div>
-    {receipts.length ? <ul className="ledger">{receipts.map(receipt => {
-      const { label, Icon, tone } = outcomes[receipt.label];
-      return <li key={receipt.hash}><a href={explorer + '/tx/' + receipt.hash} target="_blank" rel="noreferrer">
-        <span className={'receipt-icon ' + tone}><Icon size={19} aria-hidden="true"/></span>
-        <span className="receipt-name">{label}</span>
-        <small>Ledger {receipt.ledger}</small><ExternalLink className="external" size={15} aria-hidden="true"/>
-      </a></li>;
-    })}</ul> : <p className="summary">Nenhum recibo disponível para esta amostra.</p>}
-  </section>;
+function Route({ c, selected, onSelect, busy }) {
+  return (
+    <button
+      className={'route ' + (selected ? 'active' : '')}
+      disabled={busy}
+      onClick={onSelect}
+    >
+      <span>
+        <strong>{c.name}</strong>
+        <small>
+          {c.network === 'testnet' ? 'Stellar Testnet' : 'Neste aparelho'} ·{' '}
+          {c.open ? 'Votação aberta' : 'Encerrada'}
+        </small>
+      </span>
+      {selected ? <Check /> : <ArrowRight />}
+    </button>
+  );
 }
-
-function Privacy() {
-  return <details className="privacy"><summary><LockKeyhole size={17} aria-hidden="true"/>O que fica privado?<ChevronDown size={17} aria-hidden="true"/></summary>
-    <div className="privacy-grid"><div><LockKeyhole size={18}/><h3>No dispositivo</h3><p>O nome do credor, o valor da dívida e o segredo do apoiador ficam fora do registro público.</p></div>
-      <div><Globe2 size={18}/><h3>Na rede</h3><p>A conta remetente, a escolha codificada e o peso do voto podem ser consultados na Stellar Testnet.</p></div></div>
-  </details>;
+function Pledge({ seat, busy, submit }) {
+  return (
+    <form
+      className="pane form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        submit(Number(new FormData(e.currentTarget).get('pledge')));
+      }}
+    >
+      <div className="micro">
+        <Coins /> BOLSA DO DOADOR
+      </div>
+      <h2>Registre seu apoio</h2>
+      <p>
+        Sua bolsa tem {seat.allowance} créditos de jogo. Reserve quanto quer
+        disponibilizar para esta rodada.
+      </p>
+      <label className="field number">
+        Créditos de apoio
+        <input
+          type="number"
+          name="pledge"
+          min="1"
+          max={seat.allowance}
+          defaultValue="25"
+          required
+          step="1"
+        />
+      </label>
+      <button className="primary aqua" disabled={busy}>
+        Reservar créditos <ArrowRight />
+      </button>
+    </form>
+  );
 }
-
+function VoteForm({ circle, pledge, busy, submit, revise }) {
+  const [choice, setChoice] = useState(0),
+    [weight, setWeight] = useState(pledge);
+  return (
+    <form
+      className="pane form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        submit(choice, Number(weight));
+      }}
+    >
+      <div className="micro">
+        <Coins /> CRÉDITOS DE APOIO
+      </div>
+      <h2>Qual despesa priorizar?</h2>
+      <p>
+        Você reservou {pledge} créditos fictícios e tem um voto nesta rodada.
+        Escolha o peso do seu apoio.
+      </p>
+      <fieldset disabled={busy}>
+        <legend>Despesa</legend>
+        <div className="options">
+          {circle.needs.map((n, i) => (
+            <label className={choice === i ? 'picked' : ''} key={i}>
+              <input
+                type="radio"
+                name="choice"
+                checked={i === choice}
+                onChange={() => setChoice(i)}
+              />
+              <span>{n}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <label className="field number">
+        Créditos no voto{' '}
+        <input
+          type="number"
+          min="1"
+          max={pledge}
+          required
+          step="1"
+          value={weight}
+          onChange={(e) => setWeight(e.target.value)}
+        />
+      </label>
+      <button className="primary aqua" disabled={busy}>
+        Confirmar voto <ArrowRight />
+      </button>
+      <button type="button" className="plain" onClick={revise} disabled={busy}>
+        Alterar reserva
+      </button>
+    </form>
+  );
+}
 function App() {
-  return <><a className="skip" href="#verificacao">Ir para a verificação</a><Header/>
-    <main className="frame" id="inicio"><Intro/><div className="workspace"><ProofPanel/><ResultPanel/></div>
-      <ReceiptSection/><Privacy/>
-    </main></>;
+  const [data, setData] = useState(load),
+    [screen, setScreen] = useState(byHash);
+  const [target, setTarget] = useState(''),
+    [busy, setBusy] = useState(''),
+    [msg, setMsg] = useState(null),
+    [invite, setInvite] = useState(''),
+    [seatIndex, setSeatIndex] = useState(1),
+    [confirm, setConfirm] = useState(false),
+    [newCircle, setNewCircle] = useState(false);
+  const lock = useRef(false),
+    audio = useRef(null);
+  const owner = screen === 'owner';
+  const selected = owner
+    ? 'own'
+    : target && data[target]
+      ? target
+      : data.incoming
+        ? 'incoming'
+        : data.own
+          ? 'own'
+          : data.example
+            ? 'example'
+            : '';
+  const circle = data[selected];
+  const seat = circle?.seat || circle?.seats?.[0];
+  const seatTag = seat && nullifier(circle, seat);
+  const pledge = circle?.pledges?.[seatTag] || 0;
+  const used = seat && circle?.spent?.includes(seatTag);
+  const receipt = circle?.receipts?.find((r) => r.tag === seatTag);
+  const blocked = !!busy;
+  async function write(edit) {
+    const next = await change(edit);
+    setData(next);
+    return next;
+  }
+  function chime(enabled = data.sound) {
+    if (!enabled) return;
+    try {
+      const ctx = audio.current || new AudioContext();
+      audio.current = ctx;
+      ctx.resume().catch(() => {});
+      [440, 660].forEach((f, i) => {
+        const osc = ctx.createOscillator(),
+          g = ctx.createGain(),
+          t = ctx.currentTime + i * 0.08;
+        osc.type = 'square';
+        osc.frequency.value = f;
+        g.gain.setValueAtTime(0.022, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.12);
+      });
+    } catch {}
+  }
+  function clean() {
+    setMsg(null);
+    setInvite('');
+    setConfirm(false);
+    setNewCircle(false);
+  }
+  function go(s) {
+    if (lock.current) return;
+    clean();
+    chime();
+    setScreen(s);
+    location.hash = pageHash[s];
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+  async function run(label, task) {
+    if (lock.current) return;
+    lock.current = true;
+    setBusy(label);
+    setMsg(null);
+    try {
+      await task();
+    } catch (e) {
+      console.warn('Lifeline:', e?.name);
+      const text = e?.message || '';
+      setMsg({
+        error: true,
+        text:
+          /^[A-ZÀ-Ú][^\n]{0,170}[.!…]$/.test(text) &&
+          !text.match(/fetch|network|request|xhr/i)
+            ? text
+            : 'Não foi possível concluir. Confira a conexão e tente novamente.',
+      });
+    } finally {
+      lock.current = false;
+      setBusy('');
+    }
+  }
+  const note = (text) => setMsg({ text });
+  function check(c, old) {
+    if (!c || c.cycle !== old.cycle || c.root !== old.root)
+      throw Error('O círculo mudou. Atualize a página.');
+    return c;
+  }
+  async function patch(k, old, edit) {
+    await write((s) => ({ ...s, [k]: { ...check(s[k], old), ...edit(s[k]) } }));
+  }
+  async function acceptInvite() {
+    const hash = location.hash;
+    await run('Conferindo convite na Stellar…', async () => {
+      const c = await readInvite(hash);
+      const current = await (await net()).readRound(c);
+      await write((s) => ({
+        ...s,
+        incoming: {
+          ...c,
+          ...current,
+          receipts: s.incoming?.root === c.root ? s.incoming.receipts : [],
+          pledges: s.incoming?.root === c.root ? s.incoming.pledges : {},
+        },
+      }));
+      setTarget('incoming');
+      setScreen('donor');
+      history.replaceState(null, '', '#doador');
+      note('Convite validado. Seu círculo está disponível.');
+    });
+  }
+  useEffect(() => watch(setData), []);
+  useEffect(() => {
+    function sync() {
+      if (location.hash.startsWith('#entrada=')) {
+        setScreen('donor');
+        acceptInvite();
+      } else if (Object.values(pageHash).includes(location.hash.slice(1))) {
+        setScreen(byHash());
+      }
+    }
+    sync();
+    window.addEventListener('hashchange', sync);
+    return () => removeEventListener('hashchange', sync);
+  }, []);
+  useEffect(() => {
+    if (!circle?.contractId || !['donor', 'owner'].includes(screen)) return;
+    let stopped = false;
+    const update = async () => {
+      try {
+        const current = await (await net()).readRound(circle);
+        if (!stopped && !lock.current)
+          await patch(selected, circle, () => current);
+      } catch {
+        /* manual refresh reports errors */
+      }
+    };
+    update();
+    const id = setInterval(update, 30000);
+    return () => {
+      stopped = true;
+      clearInterval(id);
+    };
+  }, [screen, selected, circle?.contractId, circle?.cycle]);
+  function register(e) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    run('Salvando personagem…', async () => {
+      const alias = txt(form, 'alias');
+      await write((s) => ({ ...s, [screen]: alias }));
+      chime();
+      note('Personagem cadastrado.');
+    });
+  }
+  function make(e) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    run('Preparando as credenciais…', async () => {
+      const needs = [txt(form, 'a'), txt(form, 'b')];
+      if (needs[0].toLocaleLowerCase() === needs[1].toLocaleLowerCase())
+        throw Error('Cadastre duas despesas diferentes.');
+      const next = await createCircle({ name: txt(form, 'circle'), needs });
+      await write((s) => {
+        if (s.own?.open) throw Error('Já existe uma rodada aberta.');
+        return { ...s, own: next };
+      });
+      setNewCircle(false);
+      setTarget('own');
+      chime();
+      note('Votação aberta. A visão do doador já pode entrar no círculo.');
+    });
+  }
+  function example() {
+    run('Abrindo o círculo de treino…', async () => {
+      const c = await createCircle({
+        name: 'Círculo do Farol',
+        needs: ['Conta de luz', 'Transporte'],
+        demo: true,
+      });
+      await write((s) => ({ ...s, example: s.example || c }));
+      setTarget('example');
+    });
+  }
+  function live() {
+    run('Conectando à Stellar Testnet…', async () => {
+      await patch('own', circle, (c) => {
+        if (c.spent.length || !c.open)
+          throw Error('A publicação exige uma rodada aberta e sem votos.');
+        return { network: 'publishing' };
+      });
+      const result = await (await net()).publish(circle, setBusy);
+      await patch('own', circle, () => result);
+      chime();
+      note('Círculo publicado. Cada convite dá direito a um voto.');
+    });
+  }
+  function refresh() {
+    run('Atualizando o placar…', async () => {
+      const current = await (await net()).readRound(circle);
+      await patch(selected, circle, () => current);
+      note('Placar atualizado.');
+    });
+  }
+  function reserve(amount) {
+    run('Atualizando sua reserva…', async () => {
+      if (!Number.isInteger(amount) || amount < 0 || amount > seat.allowance)
+        throw Error('Use até 100 créditos inteiros.');
+      await patch(selected, circle, (c) => {
+        if (!c.open || c.spent.includes(seatTag))
+          throw Error('Esta credencial já encerrou sua participação.');
+        return { pledges: { ...c.pledges, [seatTag]: amount } };
+      });
+      note(
+        amount
+          ? 'Apoio reservado. Escolha a despesa que deve receber prioridade.'
+          : 'Escolha o novo valor da reserva.',
+      );
+    });
+  }
+  function vote(choice, weight) {
+    run('Gerando a prova no seu aparelho…', async () => {
+      const latest = check(load()[selected], circle);
+      if (latest.network === 'publishing')
+        throw Error('Aguarde a publicação do círculo.');
+      const tag = nullifier(latest, seat);
+      if (!latest.open || latest.spent.includes(tag))
+        throw Error('Rodada encerrada ou credencial já usada.');
+      if (!latest.pledges?.[tag] || weight > latest.pledges[tag])
+        throw Error('O voto excede os créditos reservados.');
+      const ballot = await prove(latest, seat, choice, weight);
+      let hash = null,
+        current = null;
+      if (latest.network === 'testnet') {
+        hash = await (await net()).cast(latest, ballot, setBusy);
+        try {
+          current = await (await net()).readRound(latest);
+        } catch {}
+      }
+      await patch(selected, latest, (c) => {
+        if (
+          !hash &&
+          (!c.open || c.network !== 'local' || c.spent.includes(tag))
+        )
+          throw Error('O estado da votação mudou. Confira o placar.');
+        const tally = [...c.tally];
+        if (!c.spent.includes(tag)) tally[choice] += weight;
+        return {
+          ...(current || { tally, spent: [...new Set([...c.spent, tag])] }),
+          receipts: [...c.receipts, { tag, choice, weight, hash }],
+        };
+      });
+      chime();
+      note(
+        hash
+          ? 'Voto confirmado na Stellar Testnet.'
+          : 'A prova foi verificada neste aparelho.',
+      );
+    });
+  }
+  function finish() {
+    run('Encerrando a rodada…', async () => {
+      const current =
+        circle.network === 'testnet'
+          ? await (await net()).close(circle, setBusy)
+          : { open: false };
+      await patch('own', circle, () => current);
+      setConfirm(false);
+      chime();
+      note('Rodada encerrada. O resultado está no placar.');
+    });
+  }
+  async function share() {
+    const value = inviteURL(circle, seatIndex);
+    setInvite(value);
+    try {
+      await navigator.clipboard.writeText(value);
+      note('Convite copiado. Envie apenas ao titular da vaga.');
+    } catch {
+      note('Selecione e copie o link abaixo.');
+    }
+  }
+  const feedback = (
+    <div role="status" aria-live="polite">
+      {(busy || msg) && (
+        <div className={'notice ' + (msg?.error ? 'err' : '')}>
+          {busy || msg.text}
+        </div>
+      )}
+    </div>
+  );
+  return (
+    <div className="game">
+      <a className="skip-game" href="#main">
+        Ir ao conteúdo
+      </a>
+      <Top
+        screen={screen}
+        go={go}
+        busy={blocked}
+        sound={data.sound}
+        toggle={() => {
+          chime(!data.sound);
+          write((s) => ({ ...s, sound: !s.sound }));
+        }}
+      />
+      {screen === 'home' ? (
+        <Home go={go} state={data} />
+      ) : screen === 'archive' ? (
+        <Suspense fallback={<p className="shell">Carregando arquivo…</p>}>
+          <Archive />
+        </Suspense>
+      ) : (
+        <main className="shell journey" id="main">
+          <RoleBar role={screen} go={go} busy={blocked} />
+          <Title
+            role={screen}
+            title={owner ? 'Meu círculo' : 'Estação de apoio'}
+            subtitle={
+              owner
+                ? data.owner
+                  ? 'Olá, ' +
+                    data.owner +
+                    '. Gerencie as despesas e acompanhe o placar.'
+                  : 'Crie um personagem e abra um círculo para receber apoio.'
+                : data.donor
+                  ? 'Olá, ' +
+                    data.donor +
+                    '. Escolha onde aplicar seus créditos.'
+                  : 'Crie um personagem para apoiar uma das despesas do círculo.'
+            }
+          />
+          <Steps
+            steps={
+              owner
+                ? ['Cadastro', 'Despesas', 'Votação', 'Resultado']
+                : ['Cadastro', 'Apoio', 'Voto', 'Recibo']
+            }
+            index={
+              !data[screen]
+                ? 0
+                : owner
+                  ? !circle || newCircle
+                    ? 1
+                    : circle.open
+                      ? 2
+                      : 3
+                  : !circle || (!used && !pledge)
+                    ? 1
+                    : used
+                      ? 3
+                      : 2
+            }
+          />
+          {feedback}
+          {location.hash.startsWith('#entrada=') && !busy && (
+            <button className="secondary" onClick={acceptInvite}>
+              Conferir convite novamente
+            </button>
+          )}
+          {!data[screen] ? (
+            <Profile role={screen} onSubmit={register} busy={blocked} />
+          ) : owner ? (
+            !circle || newCircle ? (
+              <CircleForm onSubmit={make} busy={blocked} />
+            ) : (
+              <>
+                <div className="section-top">
+                  <h2>{circle.name}</h2>
+                  <span className="mode">
+                    {circle.network === 'testnet'
+                      ? 'STELLAR TESTNET'
+                      : circle.network === 'publishing'
+                        ? 'PUBLICAÇÃO PENDENTE'
+                        : 'NESTE APARELHO'}
+                  </span>
+                </div>
+                <div className="cols">
+                  <Score circle={circle} />
+                  <div className="pane form">
+                    <div className="micro">
+                      <Share2 /> AÇÕES DO BENEFICIÁRIO
+                    </div>
+                    <h2>
+                      {circle.open ? 'Reúna os doadores' : 'Missão concluída'}
+                    </h2>
+                    {circle.open ? (
+                      <>
+                        {circle.network === 'testnet' ? (
+                          <>
+                            <p>
+                              A vaga 1 é deste aparelho. Compartilhe as demais
+                              com até três pessoas. Quem tem o convite pode usar
+                              a vaga.
+                            </p>
+                            <label className="field">
+                              Vaga do doador
+                              <select
+                                value={seatIndex}
+                                onChange={(e) => {
+                                  setSeatIndex(+e.target.value);
+                                  setInvite('');
+                                }}
+                              >
+                                {[1, 2, 3].map((i) => (
+                                  <option key={i} value={i}>
+                                    Doador {i + 1}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                            <button
+                              className="primary"
+                              onClick={share}
+                              disabled={blocked}
+                            >
+                              <Copy /> Copiar convite
+                            </button>
+                            {invite && (
+                              <label className="field">
+                                Link privado
+                                <input
+                                  readOnly
+                                  value={invite}
+                                  onFocus={(e) => e.target.select()}
+                                />
+                              </label>
+                            )}
+                          </>
+                        ) : (
+                          <>
+                            <p>
+                              Alterne para doador para jogar neste aparelho.
+                              Para convidar outros aparelhos, publique na
+                              testnet antes do primeiro voto.
+                            </p>
+                            {circle.network !== 'publishing' && (
+                              <button
+                                className="primary"
+                                onClick={() => {
+                                  setTarget('own');
+                                  go('donor');
+                                }}
+                                disabled={blocked}
+                              >
+                                Jogar como doador <ArrowRight />
+                              </button>
+                            )}
+                            {circle.spent.length === 0 && (
+                              <button
+                                className="secondary"
+                                disabled={blocked}
+                                onClick={live}
+                              >
+                                {circle.network === 'publishing'
+                                  ? 'Retomar publicação'
+                                  : 'Publicar na Stellar Testnet'}
+                              </button>
+                            )}
+                          </>
+                        )}
+                        {circle.network !== 'publishing' &&
+                          (confirm ? (
+                            <div className="confirm">
+                              <p>
+                                Encerrar agora? A rodada deixará de receber
+                                votos.
+                              </p>
+                              <button
+                                className="secondary"
+                                disabled={blocked}
+                                onClick={finish}
+                              >
+                                Sim, encerrar
+                              </button>{' '}
+                              <button
+                                className="plain"
+                                disabled={blocked}
+                                onClick={() => setConfirm(false)}
+                              >
+                                Voltar
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              disabled={blocked}
+                              className="plain"
+                              onClick={() => setConfirm(true)}
+                            >
+                              Encerrar votação
+                            </button>
+                          ))}
+                      </>
+                    ) : (
+                      <>
+                        <p>
+                          Você pode abrir outro círculo com duas novas despesas.
+                          O novo círculo ocupará o lugar deste no seu painel.
+                        </p>
+                        <button
+                          className="primary"
+                          onClick={() => {
+                            clean();
+                            setNewCircle(true);
+                          }}
+                        >
+                          Criar outro círculo <ArrowRight />
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </>
+            )
+          ) : (
+            <>
+              <div className="pane form pick">
+                <div className="micro">
+                  <Flag /> CÍRCULOS DISPONÍVEIS
+                </div>
+                <h2>Escolha seu círculo</h2>
+                <div className="routes">
+                  {['incoming', 'own', 'example']
+                    .filter((k) => data[k])
+                    .map((k) => (
+                      <Route
+                        key={k}
+                        c={data[k]}
+                        selected={selected === k}
+                        busy={blocked}
+                        onSelect={() => {
+                          setTarget(k);
+                          setMsg(null);
+                        }}
+                      />
+                    ))}
+                </div>
+                {!data.example && (
+                  <button
+                    disabled={blocked}
+                    className="secondary"
+                    onClick={example}
+                  >
+                    Entrar no círculo de treino <ArrowRight />
+                  </button>
+                )}
+                {!data.incoming && !data.own && (
+                  <p>
+                    Para apoiar outro círculo, abra o convite enviado pelo
+                    beneficiário.
+                  </p>
+                )}
+              </div>
+              {circle && (
+                <div className="cols">
+                  {circle.network === 'publishing' ? (
+                    <div className="pane">
+                      <h2>Publicação em andamento</h2>
+                      <p>
+                        O beneficiário precisa concluir a publicação antes do
+                        voto.
+                      </p>
+                    </div>
+                  ) : used ? (
+                    <div className="pane form success">
+                      <div className="micro">
+                        <Sparkles /> MISSÃO CUMPRIDA
+                      </div>
+                      <h2>Voto registrado!</h2>
+                      <p>
+                        {receipt ? (
+                          <>
+                            Você destinou{' '}
+                            <strong>{receipt.weight} créditos</strong> para{' '}
+                            <strong>{circle.needs[receipt.choice]}</strong>.
+                          </>
+                        ) : (
+                          'Esta credencial já participou da rodada.'
+                        )}
+                      </p>
+                      <div className="fine">
+                        {circle.network === 'testnet'
+                          ? 'Confirmado na Stellar Testnet'
+                          : 'Recibo local · prova ZK verificada'}
+                      </div>
+                      {receipt?.hash && (
+                        <a
+                          className="secondary"
+                          href={explorer + '/tx/' + receipt.hash}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          Abrir transação <ExternalLink />
+                        </a>
+                      )}
+                    </div>
+                  ) : circle.open && !pledge ? (
+                    <Pledge seat={seat} busy={blocked} submit={reserve} />
+                  ) : circle.open ? (
+                    <VoteForm
+                      key={circle.root}
+                      circle={circle}
+                      pledge={pledge}
+                      revise={() => reserve(0)}
+                      busy={blocked}
+                      submit={vote}
+                    />
+                  ) : (
+                    <div className="pane">
+                      <div className="micro">FIM DE RODADA</div>
+                      <h2>Votação encerrada</h2>
+                      <p>O placar mostra a decisão final do círculo.</p>
+                    </div>
+                  )}
+                  <Score circle={circle} />
+                </div>
+              )}
+            </>
+          )}
+          {circle?.network === 'testnet' && data[screen] && (
+            <div className="chain-links">
+              <button
+                className="secondary"
+                onClick={refresh}
+                disabled={blocked}
+              >
+                <RefreshCw /> Atualizar placar
+              </button>
+              <a
+                className="plain"
+                href={explorer + '/contract/' + circle.contractId}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Contrato na Stellar <ExternalLink size={14} />
+              </a>
+            </div>
+          )}
+        </main>
+      )}
+      <footer className="shell bottom">
+        <span>✦ &nbsp; LIFELINE STELLAR</span>
+        <span>Créditos fictícios · Sem transferência de dinheiro</span>
+      </footer>
+    </div>
+  );
 }
-createRoot(document.getElementById('root')).render(<App/>);
+createRoot(document.getElementById('root')).render(<App />);

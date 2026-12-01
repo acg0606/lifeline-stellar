@@ -1,8 +1,8 @@
 # Lifeline Stellar
 
-A beneficiary opens a private recovery circle. Four demo supporters each receive a credential with an allowance of 1–100 voting credits. A supporter chooses between two registered needs. Soroban verifies eligibility and weight and counts each credential once per round. The React interface lets reviewers verify a public sample in their browser and inspect confirmed testnet receipts.
+A beneficiary opens a private recovery circle. Four demo supporters each receive a credential with an allowance of 1–100 voting credits. A supporter chooses between two registered needs. Soroban verifies eligibility and weight and counts each credential once per round. Vila Estelar is the playable React interface. The beneficiary and donor have separate profiles, and either can return to the village to switch roles.
 
-[Open the live Stellar app](https://acg0606.github.io/lifeline-stellar/) · [Watch the 55-second demo in Portuguese](https://acg0606.github.io/lifeline-stellar/demo/lifeline-stellar.mp4)
+[Open the live Stellar app](https://acg0606.github.io/lifeline-stellar/) · [Watch the 34-second gameplay demo](https://acg0606.github.io/lifeline-stellar/demo/vila-estelar.mp4) · [Watch the 55-second testnet demo in Portuguese](https://acg0606.github.io/lifeline-stellar/demo/lifeline-stellar.mp4)
 
 The public [testnet receipt log](evidence/1795727221965.json) records the accepted ballot, altered ballot and replay. The [Caatinga friction log](FRICTION.md) documents the build and deploy observations.
 
@@ -15,7 +15,11 @@ npm ci
 npm run dev
 ```
 
-Choose the electricity or transport bill and verify the same proof locally. The on-chain demonstration uses the CLI below. `npm run web:build` produces the static site in `dist/`.
+Choose **Beneficiário** to register a nickname, name a circle and register two distinct needs. Opening the ballot issues four credentials with 100 fictional credits each. **Doador** registers a separate nickname, chooses a circle, reserves fictional support credits, selects a need and casts one weighted vote within that reservation. A new donor can also play the sample circle directly. The beneficiary sees both totals and closes their round. A tie and an empty round have their own outcomes.
+
+The local game creates and verifies a fresh Groth16 proof in the browser. Its tally and profiles are stored on that device. To play across devices, select **Publicar na Stellar Testnet** before the first vote. The browser creates a testnet-only signing identity per role, funds it through Friendbot, deploys a separate verifier instance and opens the circle. Send one private invitation per supporter. Seat 1 belongs to the local donor and seats 2–4 can be invited. Opening an invitation validates the credential path, need commitments, contract code and active round before enabling a vote. The network records each accepted ballot and the receipt links to Stellar Expert. The chain panel refreshes automatically or on demand.
+
+**Arquivo ZK** preserves the historical testnet round, proof rejection and replay receipts. The 55-second video at the top follows this reference round. The on-chain command-line demonstration uses the CLI below. `npm run web:build` produces the static site in `dist/`.
 
 ## Reproduce a new testnet deployment
 
@@ -64,3 +68,9 @@ The hash uses the width-three BLS12-381 scalar-field Poseidon2 parameters from [
 - An observer can see the submitting wallet, timing, weight, opaque need ID, nullifier and totals. The sender can be correlated with other wallet activity. A copied proof can be submitted first, but cannot redirect the vote or count it twice. Reusing the same secret and cycle ID in other instances can correlate nullifiers.
 - The demo assigns salted commitments to sample bill labels. The proof says nothing about the existence, balance or payment of a real debt. There are no transfers. The public sample explicitly reveals its two fictional labels for demonstration.
 - The single-party Groth16 setup is for testnet. Private input, local secrets and proving intermediate files are excluded from Git. The public ballot includes the verification key, proof and public signals needed to independently replay the verification.
+
+## Browser proof kit
+
+The playable edition serves one matched development release from `public/kit` and `app/game/key.json`. The archived CLI verifier and evidence retain their original key. To rebuild the browser kit, use a fresh checkout, run `npm ci`, `npm run fixture`, `npm run zk:build`, `npm run zk:prove`, `npm run test:proof` and `npm run build`. Copy `.artifacts/zk/main/main_js/main.wasm` to `public/kit/vote.wasm`, `circuit_final.zkey` from the circuit artifact directory to `public/kit/vote.zkey`, `verification_key.json` from the same directory to `app/game/key.json` and `contracts/verifier/target/wasm32v1-none/release/verifier.wasm` to `public/kit/verifier.wasm`. Release all four files together. A new ceremony changes the verifier hash. Existing browser invitations depend on their release's code hash.
+
+Nicknames are local. The issuer knows all four seat secrets. The invite fragment contains one bearer credential, the circle name and both labels. Anyone with a copy can read it and can spend that seat first. Use fictional labels, send each link privately and keep the browser storage on a trusted device. Clearing site data removes local profiles, invitations and testnet signing keys. The donor’s credit reservation is a local game mechanic. The circuit enforces the issued allowance. Local results can be edited by their device owner. Only testnet mode enforces one vote per credential across devices. There is no real-money donation, identity check, funding guarantee or private tally.
