@@ -45,42 +45,58 @@ async function send(label, method, args) {
   return value;
 }
 
-const current = call('round', [], false);
+const multi = setup.version === 2;
+const view = multi ? 'bill_round' : 'round';
+const readTotals = state => multi ? state.totals : [state.first_total, state.second_total];
+const selected = setup.needs.indexOf(signals[4]);
+assert.ok(selected >= 0, 'Proof must identify a registered bill');
+const current = call(view, [], false);
 if (current?.open && String(current.cycle) !== String(setup.cycle)) {
   throw new Error('An earlier round is still open. Close it with its admin before running another demo.');
 }
 if (!current || String(current.cycle) !== String(setup.cycle)) {
-  await send('open', 'open_round', ['--cycle',String(setup.cycle),'--root',setup.root,
-    '--first',setup.needs[0],'--second',setup.needs[1]]);
+  const bills = multi ? ['--needs', JSON.stringify(setup.needs)]
+    : ['--first', setup.needs[0], '--second', setup.needs[1]];
+  await send('open', multi ? 'open_bills' : 'open_round',
+    ['--cycle', String(setup.cycle), '--root', setup.root, ...bills]);
 } else {
   assert.equal(current.open, true);
   assert.equal(String(current.root), setup.root);
-  assert.equal(current.first_total, 0, 'Use a fresh round after a completed or partially counted demo.');
+  if (multi) assert.deepEqual(current.needs.map(String), setup.needs);
+  assert.deepEqual(readTotals(current), setup.needs.map(() => 0),
+    'Use a fresh round after a completed or partially counted demo.');
 }
 
 function ballotArgs(publicSignals) {
   return buildStellarVerifyProofArgs({proof, publicSignals, embedVk:true});
 }
-const tally = () => {
-  const state = call('round', [], false);
-  return [state.first_total, state.second_total];
-};
+const tally = () => readTotals(call(view, [], false));
 function outcome(value) {
   return Array.isArray(value) ? value[0] : typeof value === 'string' ? value : Object.keys(value)[0];
 }
 
-assert.deepEqual(tally(), [0,0]);
+assert.deepEqual(tally(), setup.needs.map(() => 0));
 assert.equal(outcome(await send('valid', 'cast_vote', ballotArgs(signals))), 'Counted');
-const counted = [Number(signals[5]), 0];
+const counted = setup.needs.map((_, i) => i === selected ? Number(signals[5]) : 0);
 assert.deepEqual(tally(), counted);
 const wrongNeed = [...signals];
-wrongNeed[4] = setup.needs[1];
+wrongNeed[4] = setup.needs.find(need => need !== signals[4]);
+assert.ok(wrongNeed[4], 'The rejection demo requires another registered bill');
 assert.equal(outcome(await send('invalid', 'cast_vote', ballotArgs(wrongNeed))), 'InvalidProof');
 assert.deepEqual(tally(), counted);
 assert.equal(outcome(await send('repeat', 'cast_vote', ballotArgs(signals))), 'AlreadyVoted');
 assert.deepEqual(tally(), counted);
+if (multi) {
+  const unknown = [...signals];
+  let candidate = 1n;
+  while (setup.needs.includes(String(candidate))) candidate++;
+  unknown[4] = String(candidate);
+  assert.equal(outcome(await send('unregistered', 'cast_vote', ballotArgs(unknown))), 'UnknownNeed');
+  assert.deepEqual(tally(), counted);
+}
 await send('close', 'close_round', []);
+assert.equal(call(view, [], false).open, false);
 mkdirSync('evidence', {recursive:true});
 writeFileSync('evidence/' + setup.cycle + '.json', JSON.stringify({
-  network:'testnet', contractId:id, cycle:setup.cycle, tally:counted, receipts
+  network:'testnet', contractId:id, cycle:setup.cycle, needs:setup.needs, tally:counted, receipts
 }, null, 2) + '\n');

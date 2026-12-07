@@ -3,10 +3,51 @@ on:
   push:
     branches: [household-priorities, main]
   workflow_dispatch:
+    inputs:
+      prove_testnet:
+        type: boolean
+        description: Deploy a fresh testnet verifier and capture the household round
+        default: false
 permissions:
   contents: read
 jobs:
   verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Install pinned Rust toolchain
+        run: |
+          rustup toolchain install 1.91.1 --profile minimal --target wasm32v1-none
+          rustup override set 1.91.1
+      - name: Test Soroban verifier
+        run: cargo test --locked --manifest-path contracts/verifier/Cargo.toml
+      - name: Build the multi-bill contract with the browser proving key
+        run: node scripts/build-browser-verifier.mjs
+      - name: Bundle web app, historical evidence and demos
+        run: |
+          npm run web:build
+          cp -R demo evidence dist/
+          touch dist/.nojekyll
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: household-pages
+          path: dist/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+  testnet:
+    needs: verify
+    if: inputs.prove_testnet || contains(github.event.head_commit.message, '[prove-testnet]')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -18,9 +59,64 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm test
-      - run: npm run web:build
-      - name: Install pinned Rust
-        run: rustup toolchain install 1.91.1 --profile minimal --target wasm32v1-none
-      - name: Test contract
-        run: cargo +1.91.1 test --locked --manifest-path contracts/verifier/Cargo.toml
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: household-pages
+          path: dist/
+      - name: Install official Stellar CLI 28.0.0
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fLsS --retry 3 -o stellar-cli.tar.gz https://github.com/stellar/stellar-cli/releases/download/v28.0.0/stellar-cli-28.0.0-x86_64-unknown-linux-gnu.tar.gz
+          echo '207544486734fccb4df1afc4a7745478f9f1e21688b2f9506f0ef36f60ce3fdc  stellar-cli.tar.gz' | sha256sum --check
+          mkdir stellar-tool
+          tar -xzf stellar-cli.tar.gz -C stellar-tool
+          path=$(find stellar-tool -type f -name stellar -print -quit)
+          test -n "$path"
+          install -D -m 755 "$path" "$RUNNER_TEMP/stellar-bin/stellar"
+          echo "$RUNNER_TEMP/stellar-bin" >> "$GITHUB_PATH"
+      - name: Publish a testnet verifier with Caatinga and record real ballot receipts
+        env:
+          CAATINGA_SOURCE: household-ci
+          EVIDENCE_DIR: ${{ runner.temp }}/public-stellar-evidence
+        run: |
+          cp dist/kit/verifier-v2.wasm public/kit/verifier-v2.wasm
+          bash scripts/testnet-household.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: household-testnet-evidence
+          path: ${{ runner.temp }}/public-stellar-evidence/
+          if-no-files-found: error
+          retention-days: 7
+
+  ui:
+    name: Five household bills in a real browser
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: household-pages
+          path: dist
+      - name: Install browser for integration tests
+        run: |
+          npm install --prefix "$RUNNER_TEMP/household-test" --no-package-lock playwright@1.56.1
+          "$RUNNER_TEMP/household-test/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Exercise the beneficiary and supporter journeys
+        run: |
+          python3 -m http.server 4173 --bind 127.0.0.1 --directory dist > "$RUNNER_TEMP/household-server.log" 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          for attempt in {1..30}; do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          PLAYWRIGHT_MODULE="$RUNNER_TEMP/household-test/node_modules/playwright" node scripts/qa-household.cjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: household-screens
+          path: household-evidence/
+          if-no-files-found: error

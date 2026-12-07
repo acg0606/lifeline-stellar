@@ -10,6 +10,7 @@ import {
   VolumeX,
   Coins,
 } from 'lucide-react';
+import { billRanking, formatCents } from './bills';
 import harbor from '../assets/harbor.webp';
 import moradora from '../assets/moradora.png';
 import doador from '../assets/doador.png';
@@ -18,7 +19,7 @@ export const roles = {
     title: 'Beneficiário',
     action: 'Preciso de apoio',
     description:
-      'Cadastre seu círculo, escolha duas despesas e acompanhe os votos.',
+      'Cadastre as contas do seu círculo e acompanhe a ordem de prioridade.',
     img: moradora,
     code: '01',
   },
@@ -108,8 +109,7 @@ export function Home({ go, state }) {
             <em>Estelar</em>
           </h1>
           <p>
-            Um círculo, duas despesas. Jogue para decidir onde o apoio chega
-            primeiro.
+            Qual conta precisa de apoio primeiro? Vote com seu círculo para decidir.
           </p>
         </div>
         <div className="coords" aria-hidden="true">
@@ -204,40 +204,49 @@ export function Steps({ steps, index }) {
     </ol>
   );
 }
-export function Score({ circle: c }) {
-  const total = c.tally[0] + c.tally[1];
-  const winner =
-    c.tally[0] === c.tally[1] ? null : c.needs[c.tally[0] > c.tally[1] ? 0 : 1];
+export function Score({ circle: c, owner = false, onPaid, busy }) {
+  const rows = billRanking(c.needs, c.tally);
+  const total = rows.reduce((sum, row) => sum + row.credits, 0);
+  const leaders = total ? rows.filter((row) => row.rank === 1) : [];
   return (
     <div className="pane scores-pane">
       <div className="micro">
-        <Flag /> PLACAR DO CÍRCULO
+        <Flag /> PRIORIDADE DAS CONTAS
       </div>
-      <h2>
-        {c.open
-          ? 'Votação em andamento'
-          : total
-            ? winner
-              ? 'Prioridade escolhida'
-              : 'Empate na rodada'
-            : 'Rodada sem votos'}
-      </h2>
-      {!c.open && winner && <p className="winner">★ {winner}</p>}
-      {c.needs.map((need, i) => (
-        <div className={'tally t' + i} key={i}>
-          <div>
-            <span>{need}</span>
-            <strong>
-              {c.tally[i]} <Coins size={15} aria-label="créditos" />
-            </strong>
-          </div>
-          <div className="track">
-            <i
-              style={{ width: (total ? (c.tally[i] / total) * 100 : 0) + '%' }}
-            />
-          </div>
-        </div>
-      ))}
+      <h2>{c.open ? 'Ranking da votação' : 'Ranking final'}</h2>
+      {c.open && <p>{total ? 'A ordem muda a cada voto.' : 'Aguardando o primeiro voto.'}</p>}
+      {!c.open && (
+        <p className="winner">
+          {leaders.length > 1
+            ? 'Empate em primeiro lugar: ' + leaders.map((r) => r.label).join(', ')
+            : leaders.length ? '★ ' + leaders[0].label : 'Rodada sem votos.'}
+        </p>
+      )}
+      <ol className="bill-ranking" aria-label="Contas por créditos recebidos">
+        {rows.map(({ label, index, credits, rank }) => (
+          <li className={'tally t' + (index % 2)} key={index}>
+            <div>
+              <span>{total ? rank + 'º · ' : ''}{label}</span>
+              <strong>{credits} <Coins size={15} aria-label="créditos" /></strong>
+            </div>
+            <div className="track" aria-hidden="true">
+              <i style={{ width: (total ? (credits / total) * 100 : 0) + '%' }} />
+            </div>
+            {owner && (
+              <div className="bill-private">
+                {c.privateBills?.[index]?.cents != null && <span>{formatCents(c.privateBills[index].cents)}</span>}
+                {c.privateBills?.[index]?.dueDate && <span>Vence em {c.privateBills[index].dueDate.split('-').reverse().join('/')}</span>}
+                {!c.open && <label>
+                  <input type="checkbox" checked={!!c.privateBills?.[index]?.paid} disabled={busy}
+                    aria-label={'Conta paga: ' + label} onChange={(e) => onPaid(index, e.target.checked)} />
+                  Conta paga
+                </label>}
+              </div>
+            )}
+          </li>
+        ))}
+      </ol>
+      {owner && !c.open && <p className="fine">Marque as contas que você já pagou. Este controle fica neste aparelho.</p>}
       <div className="fine">
         {c.spent.length} de 4 credenciais usadas ·{' '}
         {c.network === 'testnet' ? 'Stellar Testnet' : 'Rodada neste aparelho'}

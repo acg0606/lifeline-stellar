@@ -1,6 +1,8 @@
 import constants from '../../circuits/round-constants.circom?raw';
 import { createHashers, field } from '../../circuits/hash.mjs';
 import key from './key.json';
+export { inviteURL } from './invite.js';
+import { billLabels, MAX_TESTNET_BILLS } from './bills.js';
 
 const { member, parent, pair } = createHashers(constants);
 const encoder = new TextEncoder();
@@ -32,6 +34,7 @@ async function commit(label, salt) {
   ).toString();
 }
 export async function createCircle({ name, needs, demo = false }) {
+  needs = billLabels(needs);
   const secrets = Array.from({ length: 4 }, secret);
   const leaves = secrets.map((x) => member(x, 100));
   const branches = [parent(leaves[0], leaves[1]), parent(leaves[2], leaves[3])];
@@ -43,7 +46,8 @@ export async function createCircle({ name, needs, demo = false }) {
     demo,
     cycle: Date.now(),
     root: String(parent(...branches)),
-    tally: [0, 0],
+    tally: needs.map(() => 0),
+    contractVersion: needs.length === 2 ? 1 : 2,
     spent: [],
     open: true,
     commitments: await Promise.all(
@@ -68,7 +72,7 @@ export async function prove(c, seat, choice, weight) {
     !Number.isInteger(weight) ||
     weight < 1 ||
     weight > seat.allowance ||
-    ![0, 1].includes(choice)
+    !Number.isInteger(choice) || choice < 0 || choice >= c.commitments.length
   )
     throw Error('Confira a rodada, a despesa e os créditos.');
   const { groth16 } = await import('snarkjs');
@@ -92,32 +96,8 @@ export async function prove(c, seat, choice, weight) {
     throw Error('A credencial não passou na verificação.');
   return ballot;
 }
-export function inviteURL(c, index) {
-  const { name, needs, cycle, root, salts, commitments, contractId } = c;
-  const bytes = encoder.encode(
-    JSON.stringify({
-      v: 1,
-      name,
-      needs,
-      cycle,
-      root,
-      salts,
-      commitments,
-      contractId,
-      seat: c.seats[index],
-    }),
-  );
-  const url = new URL(location.href);
-  url.hash =
-    'entrada=' +
-    btoa(String.fromCharCode(...bytes))
-      .replaceAll('+', '-')
-      .replaceAll('/', '_')
-      .replaceAll('=', '');
-  return url.href;
-}
 export async function readInvite(hash) {
-  if (!hash.startsWith('#entrada=') || hash.length > 6000)
+  if (!hash.startsWith('#entrada=') || hash.length > 65536)
     throw Error('Convite inválido.');
   const data = JSON.parse(
     new TextDecoder().decode(
@@ -134,20 +114,21 @@ export async function readInvite(hash) {
   const numeric = (s) =>
     typeof s === 'string' && /^\d{1,77}$/.test(s) && BigInt(s) < field;
   if (
-    data.v !== 1 ||
+    ![1, 2].includes(data.v) ||
     !/^C[A-Z2-7]{55}$/.test(contractId) ||
     !label(name) ||
     !Number.isSafeInteger(cycle) ||
     cycle < 1 ||
     !numeric(root) ||
     !Array.isArray(needs) ||
-    needs.length !== 2 ||
+    (data.v === 1 ? needs.length !== 2 : !needs.length || needs.length > MAX_TESTNET_BILLS) ||
     !needs.every(label) ||
     !Array.isArray(salts) ||
-    salts.length !== 2 ||
+    salts.length !== needs.length ||
     !salts.every((s) => /^[a-f0-9]{64}$/.test(s)) ||
     !Array.isArray(commitments) ||
-    commitments.length !== 2 ||
+    commitments.length !== needs.length ||
+    new Set(commitments).size !== commitments.length ||
     !commitments.every(numeric) ||
     seat?.allowance !== 100 ||
     !numeric(seat.secret) ||
@@ -157,6 +138,7 @@ export async function readInvite(hash) {
     !seat.siblings.every(numeric)
   )
     throw Error('Convite inválido.');
+  if (data.v === 2) billLabels(needs);
   let leaf = member(BigInt(seat.secret), 100);
   seat.siblings.forEach((s, i) => {
     leaf = seat.directions[i]
@@ -185,6 +167,7 @@ export async function readInvite(hash) {
       directions: seat.directions,
     },
     network: 'testnet',
+    contractVersion: data.v,
     receipts: [],
   };
 }

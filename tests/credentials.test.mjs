@@ -22,3 +22,13 @@ for (const index of [0, 1, 2, 3]) {
     assert.notEqual(pair(input.secret, 31n, 3), pair(input.secret, 32n, 3));
   });
 }
+
+test('a four-bill round binds the proof and ballot tag to the third bill', () => {
+  const { input, publicRound, signals } = buildFixture(42, 1, 12,
+    ['Electricity', 'Transport', 'Rent', 'Groceries'], 2);
+  assert.equal(publicRound.needs.length, 4);
+  assert.equal(input.need, publicRound.needs[2]);
+  assert.equal(signals[4], input.need);
+  assert.equal(signals[2], pair(signals[1], input.need, 4));
+  assert.notEqual(pair(signals[1], publicRound.needs[0], 4), signals[2]);
+});

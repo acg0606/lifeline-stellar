@@ -16,19 +16,32 @@ import { Buffer } from 'buffer';
 import { buildVerifyProofBindingArgs } from '@caatinga/zk/browser';
 import vk from './key.json';
 import { hex, kitURL } from './round';
+import { MAX_TESTNET_BILLS } from './bills';
 
 const server = new rpc.Server('https://soroban-testnet.stellar.org');
 const u256 = (n) => nativeToScVal(BigInt(n), { type: 'u256' });
 const network = Networks.TESTNET;
-let code;
-async function verifier() {
-  if (!code) {
-    const result = await fetch(kitURL('verifier.wasm'));
+const codes = new Map();
+function multi(c) {
+  const version = c.contractVersion ?? 1;
+  if (version !== 1 && version !== 2) throw Error('Versão de contrato desconhecida.');
+  if (version === 1 && c.commitments.length !== 2)
+    throw Error('O contrato antigo exige duas contas.');
+  if (version === 2 && (c.commitments.length < 1 || c.commitments.length > MAX_TESTNET_BILLS))
+    throw Error(`A testnet aceita entre 1 e ${MAX_TESTNET_BILLS} contas por rodada.`);
+  return version === 2;
+}
+async function verifier(c) {
+  const file = multi(c) ? 'verifier-v2.wasm' : 'verifier.wasm';
+  if (!codes.has(file)) {
+    const result = await fetch(kitURL(file));
     if (!result.ok) throw Error('Não foi possível carregar o contrato.');
     const wasm = Buffer.from(await result.arrayBuffer());
-    code = { wasm, digest: hash(wasm) };
+    if (wasm.length < 8 || wasm.readUInt32BE(0) !== 0x0061736d)
+      throw Error('Verificador indisponível.');
+    codes.set(file, { wasm, digest: hash(wasm) });
   }
-  return code;
+  return codes.get(file);
 }
 async function signer(role, notify) {
   const store = 'lifeline.testnet.v1.' + role;
@@ -81,13 +94,13 @@ async function send(account, operation) {
     'A confirmação está demorando. Atualize a rodada antes de repetir.',
   );
 }
-async function instance(id) {
+async function instance(id, c) {
   const entries = (
     await server.getLedgerEntries(new Contract(id).getFootprint())
   ).entries;
   if (!entries.length) return null;
   const item = entries[0].val.contractData().val().instance();
-  if (hex(item.executable().wasmHash()) !== hex((await verifier()).digest))
+  if (hex(item.executable().wasmHash()) !== hex((await verifier(c)).digest))
     throw Error(
       'O contrato do convite não corresponde ao verificador do jogo.',
     );
@@ -96,7 +109,7 @@ async function instance(id) {
     ?.find(
       (entry) =>
         entry.key().switch().name === 'scvSymbol' &&
-        entry.key().sym().toString() === 'round',
+        entry.key().sym().toString() === (multi(c) ? 'bills' : 'round'),
     );
   return { round: row && scValToNative(row.val()) };
 }
@@ -104,23 +117,27 @@ function state(round, c) {
   if (
     !round ||
     String(round.cycle) !== String(c.cycle) ||
-    String(round.root) !== c.root ||
-    String(round.first) !== c.commitments[0] ||
-    String(round.second) !== c.commitments[1]
+    String(round.root) !== c.root
   )
     throw Error('A rodada na rede não corresponde ao círculo.');
+  const needs = multi(c) ? round.needs : [round.first, round.second];
+  const tally = multi(c) ? round.totals : [round.first_total, round.second_total];
+  if (!Array.isArray(needs) || !Array.isArray(tally) ||
+      needs.length !== c.commitments.length || tally.length !== needs.length ||
+      needs.some((need, i) => String(need) !== c.commitments[i]))
+    throw Error('As contas na rede não correspondem ao círculo.');
   return {
     open: round.open,
     spent: round.spent.map(String),
-    tally: [round.first_total, round.second_total],
+    tally,
   };
 }
 export async function readRound(c) {
-  return state((await instance(c.contractId))?.round, c);
+  return state((await instance(c.contractId, c))?.round, c);
 }
 export async function publish(c, notify) {
+  const { wasm, digest } = await verifier(c);
   const account = await signer('owner', notify);
-  const { wasm, digest } = await verifier();
   const address = new Address(account.publicKey());
   const op = Operation.createCustomContract({
     address,
@@ -144,7 +161,7 @@ export async function publish(c, notify) {
       ).toXDR(),
     ),
   );
-  const found = await instance(id);
+  const found = await instance(id, c);
   if (!found) {
     const key = xdr.LedgerKey.contractCode(
       new xdr.LedgerKeyContractCode({ hash: digest }),
@@ -161,10 +178,10 @@ export async function publish(c, notify) {
     await send(
       account,
       new Contract(id).call(
-        'open_round',
+        multi(c) ? 'open_bills' : 'open_round',
         nativeToScVal(BigInt(c.cycle), { type: 'u64' }),
         u256(c.root),
-        ...c.commitments.map(u256),
+        ...(multi(c) ? [xdr.ScVal.scvVec(c.commitments.map(u256))] : c.commitments.map(u256)),
       ),
     );
   }

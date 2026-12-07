@@ -6,7 +6,8 @@ const read = path => JSON.parse(readFileSync(path, 'utf8'));
 const signals = read(dir + 'public.json');
 assert.deepEqual(signals, read('.local/expected.json'), 'Circom and fixture signal ordering');
 const altered = [...signals];
-altered[4] = read('.local/round.json').needs[1];
+altered[4] = read('.local/round.json').needs.find(need => need !== signals[4]);
+assert.ok(altered[4], 'The rejection test requires a second registered bill');
 
 const { groth16, wtns } = await import('snarkjs');
 const vk = read(dir + 'verification_key.json');

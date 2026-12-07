@@ -685,6 +685,63 @@ fieldset legend {
   color: var(--sub);
   font-size: 12px;
 }
+.bill-fields {
+  display: grid;
+  gap: 12px;
+}
+.bill-fields .secondary {
+  justify-self: start;
+}
+.bill-entry {
+  display: grid;
+  gap: 8px;
+  border-bottom: 1px solid var(--edge);
+  padding-bottom: 14px;
+}
+.bill-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 10px;
+}
+.bill-details input {
+  width: 100%;
+  min-width: 0;
+}
+.bill-private {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  color: var(--sub);
+  font-size: 13px;
+}
+.bill-private:not(:empty) {
+  margin-top: 7px;
+}
+.bill-private label {
+  cursor: pointer;
+}
+.bill-private input {
+  accent-color: var(--aqua);
+}
+.bill-row {
+  display: flex;
+  gap: 10px;
+  align-items: end;
+}
+.bill-row .field {
+  min-width: 0;
+  flex: 1;
+}
+.bill-row .field input {
+  width: 100%;
+  min-width: 0;
+}
+.bill-ranking {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
 .tally {
   margin: 17px 0;
 }

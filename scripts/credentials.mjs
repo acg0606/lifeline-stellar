@@ -20,7 +20,10 @@ export function needCommitment(label, salt = randomBytes(32)) {
   return BigInt('0x' + bytes.subarray(0, 31).toString('hex'));
 }
 
-export function buildFixture(cycle = Date.now(), index = 0, weight = 12) {
+export function buildFixture(cycle = Date.now(), index = 0, weight = 12, labels = ['Electricity', 'Transport'], choice = 0) {
+  if (labels.length < 1 || labels.length > 64 || new Set(labels).size !== labels.length ||
+      !Number.isInteger(choice) || choice < 0 || choice >= labels.length)
+    throw new Error('Invalid bill list or choice');
   if (!Number.isSafeInteger(cycle) || cycle < 1)
     throw new Error('Invalid cycle');
   if (![0, 1, 2, 3].includes(index)) throw new Error('Invalid supporter index');
@@ -28,7 +31,7 @@ export function buildFixture(cycle = Date.now(), index = 0, weight = 12) {
   const secrets = allowances.map(newSecret);
   const leaves = allowances.map((a, i) => member(secrets[i], a));
   const level = [parent(leaves[0], leaves[1]), parent(leaves[2], leaves[3])];
-  const needs = ['Electricity', 'Transport'].map((label) =>
+  const needs = labels.map((label) =>
     needCommitment(label),
   );
   const input = {
@@ -37,7 +40,7 @@ export function buildFixture(cycle = Date.now(), index = 0, weight = 12) {
     siblings: [leaves[index ^ 1], level[(index >> 1) ^ 1]],
     directions: [index & 1, index >> 1],
     cycle,
-    need: needs[0],
+    need: needs[choice],
     weight,
   };
   const nullifier = pair(input.secret, BigInt(cycle), 3);
@@ -48,9 +51,9 @@ export function buildFixture(cycle = Date.now(), index = 0, weight = 12) {
     signals: [
       root,
       nullifier,
-      pair(nullifier, needs[0], 4),
+      pair(nullifier, input.need, 4),
       BigInt(cycle),
-      needs[0],
+      input.need,
       BigInt(weight),
     ],
   };

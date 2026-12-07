@@ -210,3 +210,50 @@ fn test() {
     let res = client.verify_proof(&vk, &proof, &bad_output);
     assert_eq!(res, false);
 }
+
+#[test]
+fn multiple_bills_and_legacy_rounds_obey_one_active_cycle() {
+    let env = Env::default();
+    let client = create_client(&env);
+    env.mock_all_auths();
+    let root = U256::from_u32(&env, 71);
+    let needs = Vec::from_array(&env, [
+        U256::from_u32(&env, 3), U256::from_u32(&env, 5),
+        U256::from_u32(&env, 7), U256::from_u32(&env, 11),
+    ]);
+    client.open_bills(&1, &root, &needs);
+    let round = client.bill_round().unwrap();
+    assert_eq!(round.needs, needs);
+    assert_eq!(round.totals, Vec::from_array(&env, [0u32; 4]));
+    assert!(round.open);
+    assert!(client.round().is_none());
+    assert!(client.try_open_round(&2, &root, &needs.get_unchecked(0), &needs.get_unchecked(1)).is_err());
+    client.close_round();
+    assert!(!client.bill_round().unwrap().open);
+    assert!(client.try_open_bills(&1, &root, &needs).is_err());
+    client.open_round(&2, &root, &needs.get_unchecked(0), &needs.get_unchecked(1));
+    assert!(client.bill_round().is_none());
+    assert!(client.round().unwrap().open);
+    assert!(client.try_open_bills(&3, &root, &needs).is_err());
+    client.close_round();
+    client.open_bills(&3, &root, &needs);
+    assert!(client.round().is_none());
+    assert_eq!(client.bill_round().unwrap().cycle, 3);
+}
+
+#[test]
+fn bill_round_rejects_duplicate_empty_and_oversized_lists() {
+    let env = Env::default();
+    let client = create_client(&env);
+    env.mock_all_auths();
+    let bill = U256::from_u32(&env, 1);
+    assert!(client.try_open_bills(&1, &bill, &Vec::new(&env)).is_err());
+    let duplicates = Vec::from_array(&env, [bill.clone(), bill.clone()]);
+    assert!(client.try_open_bills(&1, &bill, &duplicates).is_err());
+    let mut too_many = Vec::new(&env);
+    for n in 0..65u32 { too_many.push_back(U256::from_u32(&env, n + 1)); }
+    assert!(client.try_open_bills(&1, &bill, &too_many).is_err());
+    assert!(client.bill_round().is_none());
+    client.open_bills(&1, &bill, &Vec::from_array(&env, [bill.clone()]));
+    assert_eq!(client.bill_round().unwrap().needs.len(), 1);
+}

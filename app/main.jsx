@@ -18,11 +18,22 @@ import {
   prove,
   readInvite,
 } from './game/round';
+import { MAX_TESTNET_BILLS, privateBill, recordPayment } from './game/bills';
 import { change, load, watch } from './game/store';
 import { Home, RoleBar, Score, Steps, Title, Top } from './game/design';
 import './style.css';
 const Archive = lazy(() => import('./Archive'));
 const net = () => import('./game/network');
+const hasListVerifier = Object.keys(
+  import.meta.glob('/public/kit/verifier-v2.wasm', { query: '?url' }),
+).length > 0;
+function publicationLimit(circle) {
+  if (circle.needs.length > MAX_TESTNET_BILLS)
+    return `O contrato aceita até ${MAX_TESTNET_BILLS} contas por rodada na testnet. Esta lista pode receber votos neste aparelho.`;
+  if (circle.contractVersion === 2 && !hasListVerifier)
+    return 'Esta versão permite votar nesta lista no aparelho. A publicação de listas desse tamanho aguarda o verificador na testnet.';
+  return '';
+}
 const explorer = 'https://stellar.expert/explorer/testnet';
 const pageHash = {
   home: 'vila',
@@ -76,27 +87,87 @@ function Profile({ role, onSubmit, busy }) {
   );
 }
 function CircleForm({ onSubmit, busy }) {
+  const [fields, setFields] = useState([0, 1]);
+  const nextId = useRef(2);
+  const focus = useRef(null);
+  const form = useRef(null);
+  useEffect(() => {
+    if (focus.current !== null) {
+      form.current?.querySelector('#bill-' + focus.current)?.focus();
+      focus.current = null;
+    }
+  }, [fields]);
+  function add() {
+    const id = nextId.current++;
+    focus.current = id;
+    setFields((items) => [...items, id]);
+  }
+  function remove(id, index) {
+    focus.current = fields[index + 1] ?? fields[index - 1];
+    setFields((items) => items.filter((item) => item !== id));
+  }
   return (
-    <form className="pane form" onSubmit={onSubmit}>
+    <form className="pane form" onSubmit={onSubmit} ref={form}>
       <div className="micro">NOVA MISSÃO</div>
       <h2>Monte seu círculo</h2>
-      <p>
-        Cadastre duas despesas diferentes. Os doadores vão escolher qual
-        priorizar.
-      </p>
+      <p>Liste as contas que precisam de apoio. Cada doador poderá votar em uma delas.</p>
       <Field
         label="Nome do círculo"
         name="circle"
         placeholder="Ex. Círculo da Lia"
       />
-      <div className="two">
-        <Field
-          label="Primeira despesa"
-          name="a"
-          placeholder="Ex. Conta de luz"
-        />
-        <Field label="Segunda despesa" name="b" placeholder="Ex. Transporte" />
-      </div>
+      <fieldset className="bill-fields" disabled={busy}>
+        <legend>Contas da rodada</legend>
+        <p className="fine">No convite, os doadores veem os nomes das contas. O valor e o vencimento ficam no painel do beneficiário neste aparelho.</p>
+        {fields.map((id, index) => (
+          <div className="bill-entry" key={id}>
+            <div className="bill-row">
+              <label className="field">
+                Conta {index + 1}
+                <input
+                  id={'bill-' + id}
+                  name="bill"
+                  maxLength={64}
+                  required
+                  autoComplete="off"
+                  placeholder={['Ex. Conta de luz', 'Ex. Transporte', 'Ex. Aluguel'][index]}
+                />
+              </label>
+              {fields.length > 1 && (
+                <button
+                  type="button"
+                  className="plain"
+                  aria-label={'Remover conta ' + (index + 1)}
+                  onClick={() => remove(id, index)}
+                >
+                  Remover
+                </button>
+              )}
+            </div>
+            <div className="bill-details">
+              <label className="field">
+                Valor em R$ (opcional)
+                <input
+                  name="billAmount"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  aria-label={'Valor da conta ' + (index + 1) + ' em reais'}
+                  placeholder="0,00"
+                />
+              </label>
+              <label className="field">
+                Vencimento (opcional)
+                <input
+                  name="billDue"
+                  type="date"
+                  aria-label={'Vencimento da conta ' + (index + 1)}
+                />
+              </label>
+            </div>
+          </div>
+        ))}
+        <button type="button" className="secondary" onClick={add}>Adicionar conta</button>
+      </fieldset>
       <button className="primary" disabled={busy}>
         Abrir votação <Flag />
       </button>
@@ -170,13 +241,13 @@ function VoteForm({ circle, pledge, busy, submit, revise }) {
       <div className="micro">
         <Coins /> CRÉDITOS DE APOIO
       </div>
-      <h2>Qual despesa priorizar?</h2>
+      <h2>Qual conta priorizar?</h2>
       <p>
         Você reservou {pledge} créditos fictícios e tem um voto nesta rodada.
         Escolha o peso do seu apoio.
       </p>
       <fieldset disabled={busy}>
-        <legend>Despesa</legend>
+        <legend>Contas da rodada</legend>
         <div className="options">
           {circle.needs.map((n, i) => (
             <label className={choice === i ? 'picked' : ''} key={i}>
@@ -382,10 +453,13 @@ function App() {
     e.preventDefault();
     const form = e.currentTarget;
     run('Preparando as credenciais…', async () => {
-      const needs = [txt(form, 'a'), txt(form, 'b')];
-      if (needs[0].toLocaleLowerCase() === needs[1].toLocaleLowerCase())
-        throw Error('Cadastre duas despesas diferentes.');
+      const fields = new FormData(form);
+      const needs = fields.getAll('bill');
+      const amounts = fields.getAll('billAmount');
+      const dueDates = fields.getAll('billDue');
+      const privateBills = needs.map((_, i) => privateBill(amounts[i], dueDates[i]));
       const next = await createCircle({ name: txt(form, 'circle'), needs });
+      next.privateBills = privateBills;
       await write((s) => {
         if (s.own?.open) throw Error('Já existe uma rodada aberta.');
         return { ...s, own: next };
@@ -400,7 +474,7 @@ function App() {
     run('Abrindo o círculo de treino…', async () => {
       const c = await createCircle({
         name: 'Círculo do Farol',
-        needs: ['Conta de luz', 'Transporte'],
+        needs: ['Conta de luz', 'Transporte', 'Aluguel', 'Mercado'],
         demo: true,
       });
       await write((s) => ({ ...s, example: s.example || c }));
@@ -409,6 +483,8 @@ function App() {
   }
   function live() {
     run('Conectando à Stellar Testnet…', async () => {
+      const limit = publicationLimit(circle);
+      if (limit) throw Error(limit);
       await patch('own', circle, (c) => {
         if (c.spent.length || !c.open)
           throw Error('A publicação exige uma rodada aberta e sem votos.');
@@ -481,6 +557,11 @@ function App() {
           ? 'Voto confirmado na Stellar Testnet.'
           : 'A prova foi verificada neste aparelho.',
       );
+    });
+  }
+  function setPaid(index, paid) {
+    run('Salvando plano de prioridades…', async () => {
+      await patch('own', circle, (c) => ({ privateBills: recordPayment(c, index, paid) }));
     });
   }
   function finish() {
@@ -601,7 +682,7 @@ function App() {
                   </span>
                 </div>
                 <div className="cols">
-                  <Score circle={circle} />
+                  <Score circle={circle} owner onPaid={setPaid} busy={blocked} />
                   <div className="pane form">
                     <div className="micro">
                       <Share2 /> AÇÕES DO BENEFICIÁRIO
@@ -656,8 +737,7 @@ function App() {
                           <>
                             <p>
                               Alterne para doador para jogar neste aparelho.
-                              Para convidar outros aparelhos, publique na
-                              testnet antes do primeiro voto.
+                              {publicationLimit(circle) || 'Para convidar outros aparelhos, publique na testnet antes do primeiro voto.'}
                             </p>
                             {circle.network !== 'publishing' && (
                               <button
@@ -671,7 +751,7 @@ function App() {
                                 Jogar como doador <ArrowRight />
                               </button>
                             )}
-                            {circle.spent.length === 0 && (
+                            {circle.spent.length === 0 && !publicationLimit(circle) && (
                               <button
                                 className="secondary"
                                 disabled={blocked}
@@ -719,7 +799,7 @@ function App() {
                     ) : (
                       <>
                         <p>
-                          Você pode abrir outro círculo com duas novas despesas.
+                          Você pode abrir outro círculo com uma nova lista de contas.
                           O novo círculo ocupará o lugar deste no seu painel.
                         </p>
                         <button
