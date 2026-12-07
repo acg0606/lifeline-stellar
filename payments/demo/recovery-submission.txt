@@ -1,0 +1,5 @@
+Vila Estelar Recovery Payments helps a family turn its bill priorities into contributions. An administrator registers a bill’s recipient and target. A supporter authorizes a contribution in native test XLM. Our Soroban contract transfers the asset directly to that recipient and records the cumulative amount. Several contributions can cover one bill.
+
+The payment demo follows a 3 XLM test electricity bill. A 1 XLM contribution leaves 2 XLM outstanding. An attempted overpayment fails during simulation, with balances and bill progress checked before and after. A 2 XLM contribution then settles the target. The app retains a pending transaction’s hash for reconciliation and links to the network receipts. A second, open example lets judges try the flow.
+
+The public branch includes reproducible Caatinga build/deploy and payment scripts, the testnet contract ID and deployment manifest, a ctg estimate cost comparison, contract tests, risk assumptions and a friction log. This edition uses only Stellar Testnet and faucet-funded test XLM. It extends the family prioritization concept from our separate ZK entry with a new asset-transfer contract and payment interface.
