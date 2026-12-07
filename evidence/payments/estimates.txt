@@ -1,0 +1,23 @@
+ℹ Network: testnet (flag)
+ℹ Deploy estimate: recovery
+ℹ WASM: contracts/recovery/target/wasm32v1-none/release/recovery.wasm
+ℹ Inclusion fee: 100 stroops
+ℹ Resource fee: 134648325 stroops
+ℹ Total (estimate): 134648425 stroops
+
+⚠ Advisory estimate only — actual fees may differ under network congestion or contract complexity.
+
+{
+  "scope": "Contract instance creation after code upload. Any separate upload is listed separately.",
+  "codeAlreadyPresent": false,
+  "ctgEstimateStroops": "134648425",
+  "actualFeeStroops": "117081956",
+  "differenceStroops": "-17566469"
+}
+
+upload-wasm 87b9820d55e6c5eef1e8f366ad0ebe3104dac1a7e9f9fe85f136fe84e61c5151 actual=9833844
+deploy 3bb3a7ac021d982ea1e0d40b3c7f60fa9a6215d848d1f6f4f77ddc42618ef296 actual=117081956
+open-bill-1 f39b39ebb98e497ee417636002f1563c9bb4e1c6a40e682f9e62aa75582d34a8 actual=630131
+partial-payment 709c7fb98030fe16f74653db78579f5f5d2769498157b5721748fc717dea0132 actual=8988 preflightEstimate=13904
+final-payment 57d2b9af2e04fadd4de90c51ff6314b6c0983e49d80b9a4ab53cdddeeac50d2a actual=8988 preflightEstimate=13904
+open-bill-2 a402fc39ef8c3d67e1604a7e11691c9ae718d1b374b6fd52a7a985ad1f3c8c0a actual=630131

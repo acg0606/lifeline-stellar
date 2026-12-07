@@ -21,7 +21,7 @@ DONOR_ADDRESS="$(stellar keys public-key "$DONOR_ALIAS")"
 
 npx ctg build recovery
 npx ctg deploy recovery --network testnet --source "$ADMIN_ALIAS" --force --no-generate
-npx ctg read recovery.asset --network testnet --source "$ADMIN_ALIAS"
+npx ctg read recovery.asset --network testnet --no-resolve-aliases --source "$ADMIN_ALIAS"
 ```
 
 The asset read must match `RECOVERY_ASSET`. Caatinga records your new instance ID in `caatinga.artifacts.json` under `networks.testnet.contracts.recovery.contractId`. Keep that file for subsequent commands. When returning to an existing deployment, skip the deployment block and use its saved artifact and aliases.
@@ -31,19 +31,19 @@ The asset read must match `RECOVERY_ASSET`. Caatinga records your new instance I
 The amounts below are in stroops, with 10,000,000 stroops per XLM. This example sets a target of 2 test XLM and contributes 0.5 test XLM. Pick an unused unsigned 32-bit bill ID for each bill on this instance. The double dash passes the named arguments to the contract method.
 
 ```bash
-npx ctg invoke recovery.open_bill --network testnet --source "$ADMIN_ALIAS" -- \
+npx ctg invoke recovery.open_bill --network testnet --no-resolve-aliases --source "$ADMIN_ALIAS" -- \
   --id "$BILL_ID" --recipient "$CREDITOR_ADDRESS" --goal 20000000
 
-npx ctg read recovery.bill --network testnet --source "$DONOR_ALIAS" -- --id "$BILL_ID"
+npx ctg read recovery.bill --network testnet --no-resolve-aliases --source "$DONOR_ALIAS" -- --id "$BILL_ID"
 ```
 
 Check the returned `recipient`, `goal` and `paid` before signing. The donor's source identity must match the donor address passed to `pay`.
 
 ```bash
-npx ctg invoke recovery.pay --network testnet --source "$DONOR_ALIAS" -- \
+npx ctg invoke recovery.pay --network testnet --no-resolve-aliases --source "$DONOR_ALIAS" -- \
   --donor "$DONOR_ADDRESS" --id "$BILL_ID" --amount 5000000
 
-npx ctg read recovery.bill --network testnet --source "$DONOR_ALIAS" -- --id "$BILL_ID"
+npx ctg read recovery.bill --network testnet --no-resolve-aliases --source "$DONOR_ALIAS" -- --id "$BILL_ID"
 ```
 
 For this first contribution, `pay` returns the cumulative amount `5000000`. The bill read should show `paid = 5000000`, `goal = 20000000` and the original recipient. Another authorized contribution of exactly `15000000` stroops would complete the bill. An amount above the remaining balance, a self-payment or an unfunded transfer leaves progress unchanged. Testnet transaction fees are separate from the payment amount. If an invocation times out, look up its transaction hash on the testnet and read the bill before submitting another payment.

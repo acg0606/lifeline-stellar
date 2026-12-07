@@ -1,0 +1,198 @@
+{
+  "network": "testnet",
+  "rpcUrl": "https://soroban-testnet.stellar.org",
+  "networkPassphrase": "Test SDF Network ; September 2015",
+  "createdAt": "2026-12-07T22:56:07.015Z",
+  "contractId": "CAQ4EYDJTFED6WO6W4B4SVNTMIDG67JHP7OVGMDQGVFE2GHCH4HSKAHQ",
+  "contractUrl": "https://stellar.expert/explorer/testnet/contract/CAQ4EYDJTFED6WO6W4B4SVNTMIDG67JHP7OVGMDQGVFE2GHCH4HSKAHQ",
+  "wasmHash": "df441c28e1bb1f0101f8b7d7dd4c31db527dd00257d4fa9d3f537884371c8bb8",
+  "assetContractId": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+  "actors": {
+    "admin": "GA3D2AC2ADHL5GQQ6LWWWT5UW62YWIYXXYBA7HNQF26VAPRBNGC7UYQ6",
+    "donor": "GD5TLEGHGU24MVW73M4CTZXGPRVUSULABCL32IRGE5DTZL4IZ24QMMLT",
+    "recipient": "GAITI5LIESRVI6653GCPSHC2VI7BLCEKMDZLNTDPVFRN7CKQCO4REYE2"
+  },
+  "tools": {
+    "stellar": "stellar 28.0.0 (300aaf69ab100536678bdb641428b06f06b318ea)",
+    "caatinga": "3.14.0"
+  },
+  "bills": [
+    {
+      "id": 1,
+      "label": "Conta de energia",
+      "goalStroops": "30000000",
+      "paidStroops": "30000000",
+      "recipient": "GAITI5LIESRVI6653GCPSHC2VI7BLCEKMDZLNTDPVFRN7CKQCO4REYE2"
+    },
+    {
+      "id": 2,
+      "label": "Medicamentos",
+      "goalStroops": "50000000",
+      "paidStroops": "0",
+      "recipient": "GAITI5LIESRVI6653GCPSHC2VI7BLCEKMDZLNTDPVFRN7CKQCO4REYE2"
+    }
+  ],
+  "transactions": [
+    {
+      "label": "upload-wasm",
+      "method": "uploadContractWasm",
+      "hash": "87b9820d55e6c5eef1e8f366ad0ebe3104dac1a7e9f9fe85f136fe84e61c5151",
+      "ledger": 6132098,
+      "status": "SUCCESS",
+      "source": "GA3D2AC2ADHL5GQQ6LWWWT5UW62YWIYXXYBA7HNQF26VAPRBNGC7UYQ6",
+      "feeChargedStroops": "9833844",
+      "result": {
+        "type": "Buffer",
+        "data": [
+          223,
+          68,
+          28,
+          40,
+          225,
+          187,
+          31,
+          1,
+          1,
+          248,
+          183,
+          215,
+          221,
+          76,
+          49,
+          219,
+          82,
+          125,
+          208,
+          2,
+          87,
+          212,
+          250,
+          157,
+          63,
+          83,
+          120,
+          132,
+          55,
+          28,
+          139,
+          184
+        ]
+      },
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/87b9820d55e6c5eef1e8f366ad0ebe3104dac1a7e9f9fe85f136fe84e61c5151"
+    },
+    {
+      "label": "deploy",
+      "method": "createContract",
+      "hash": "3bb3a7ac021d982ea1e0d40b3c7f60fa9a6215d848d1f6f4f77ddc42618ef296",
+      "ledger": 6132099,
+      "status": "SUCCESS",
+      "source": "GA3D2AC2ADHL5GQQ6LWWWT5UW62YWIYXXYBA7HNQF26VAPRBNGC7UYQ6",
+      "feeChargedStroops": "117081956",
+      "result": "CAQ4EYDJTFED6WO6W4B4SVNTMIDG67JHP7OVGMDQGVFE2GHCH4HSKAHQ",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/3bb3a7ac021d982ea1e0d40b3c7f60fa9a6215d848d1f6f4f77ddc42618ef296"
+    },
+    {
+      "label": "open-bill-1",
+      "method": "open_bill",
+      "hash": "f39b39ebb98e497ee417636002f1563c9bb4e1c6a40e682f9e62aa75582d34a8",
+      "ledger": 6132100,
+      "status": "SUCCESS",
+      "source": "GA3D2AC2ADHL5GQQ6LWWWT5UW62YWIYXXYBA7HNQF26VAPRBNGC7UYQ6",
+      "feeChargedStroops": "630131",
+      "result": null,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/f39b39ebb98e497ee417636002f1563c9bb4e1c6a40e682f9e62aa75582d34a8"
+    },
+    {
+      "label": "partial-payment",
+      "method": "pay",
+      "hash": "709c7fb98030fe16f74653db78579f5f5d2769498157b5721748fc717dea0132",
+      "ledger": 6132101,
+      "status": "SUCCESS",
+      "source": "GD5TLEGHGU24MVW73M4CTZXGPRVUSULABCL32IRGE5DTZL4IZ24QMMLT",
+      "feeChargedStroops": "8988",
+      "result": "10000000",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/709c7fb98030fe16f74653db78579f5f5d2769498157b5721748fc717dea0132",
+      "amountStroops": "10000000",
+      "rpcEstimateStroops": "13904",
+      "donorBalanceDebitStroops": "10008988",
+      "donorNetFeeStroops": "8988"
+    },
+    {
+      "label": "final-payment",
+      "method": "pay",
+      "hash": "57d2b9af2e04fadd4de90c51ff6314b6c0983e49d80b9a4ab53cdddeeac50d2a",
+      "ledger": 6132102,
+      "status": "SUCCESS",
+      "source": "GD5TLEGHGU24MVW73M4CTZXGPRVUSULABCL32IRGE5DTZL4IZ24QMMLT",
+      "feeChargedStroops": "8988",
+      "result": "30000000",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/57d2b9af2e04fadd4de90c51ff6314b6c0983e49d80b9a4ab53cdddeeac50d2a",
+      "amountStroops": "20000000",
+      "rpcEstimateStroops": "13904",
+      "donorBalanceDebitStroops": "20008988",
+      "donorNetFeeStroops": "8988"
+    },
+    {
+      "label": "open-bill-2",
+      "method": "open_bill",
+      "hash": "a402fc39ef8c3d67e1604a7e11691c9ae718d1b374b6fd52a7a985ad1f3c8c0a",
+      "ledger": 6132103,
+      "status": "SUCCESS",
+      "source": "GA3D2AC2ADHL5GQQ6LWWWT5UW62YWIYXXYBA7HNQF26VAPRBNGC7UYQ6",
+      "feeChargedStroops": "630131",
+      "result": null,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/a402fc39ef8c3d67e1604a7e11691c9ae718d1b374b6fd52a7a985ad1f3c8c0a"
+    }
+  ],
+  "deployFee": {
+    "scope": "Contract instance creation after code upload. Any separate upload is listed separately.",
+    "codeAlreadyPresent": false,
+    "ctgEstimateStroops": "134648425",
+    "actualFeeStroops": "117081956",
+    "differenceStroops": "-17566469"
+  },
+  "outcomes": {
+    "opened": {
+      "donorBalanceStroops": "100000000000",
+      "recipientBalanceStroops": "100000000000",
+      "paidStroops": "0",
+      "goalStroops": "30000000",
+      "recipient": "GAITI5LIESRVI6653GCPSHC2VI7BLCEKMDZLNTDPVFRN7CKQCO4REYE2"
+    },
+    "partial": {
+      "donorBalanceStroops": "99989991012",
+      "recipientBalanceStroops": "100010000000",
+      "paidStroops": "10000000",
+      "goalStroops": "30000000",
+      "recipient": "GAITI5LIESRVI6653GCPSHC2VI7BLCEKMDZLNTDPVFRN7CKQCO4REYE2"
+    },
+    "overpayment": {
+      "status": "REJECTED_IN_SIMULATION",
+      "sent": false,
+      "hash": null,
+      "attemptedStroops": "20000001",
+      "error": "ExceedsRemaining (contract error 5)",
+      "before": {
+        "donorBalanceStroops": "99989991012",
+        "recipientBalanceStroops": "100010000000",
+        "paidStroops": "10000000",
+        "goalStroops": "30000000",
+        "recipient": "GAITI5LIESRVI6653GCPSHC2VI7BLCEKMDZLNTDPVFRN7CKQCO4REYE2"
+      },
+      "after": {
+        "donorBalanceStroops": "99989991012",
+        "recipientBalanceStroops": "100010000000",
+        "paidStroops": "10000000",
+        "goalStroops": "30000000",
+        "recipient": "GAITI5LIESRVI6653GCPSHC2VI7BLCEKMDZLNTDPVFRN7CKQCO4REYE2"
+      }
+    },
+    "final": {
+      "donorBalanceStroops": "99969982024",
+      "recipientBalanceStroops": "100030000000",
+      "paidStroops": "30000000",
+      "goalStroops": "30000000",
+      "recipient": "GAITI5LIESRVI6653GCPSHC2VI7BLCEKMDZLNTDPVFRN7CKQCO4REYE2"
+    }
+  }
+}

@@ -4,6 +4,12 @@ A family can ask its support circle which bill to prioritize, then receive test 
 
 [Open the payments app](https://acg0606.github.io/lifeline-stellar/payments/) · [Watch the payment demo](https://acg0606.github.io/lifeline-stellar/payments/demo/recovery-payments.mp4) · [GrantFox challenge](https://bounties.grantfox.xyz/events/caatinga-bounties/bounties/195e5261-3c70-46df-8ae3-d64ac99ab44b)
 
+## Verified testnet demonstration
+
+The payment contract is [CAQ4EYDJTFED6WO6W4B4SVNTMIDG67JHP7OVGMDQGVFE2GHCH4HSKAHQ](https://stellar.expert/explorer/testnet/contract/CAQ4EYDJTFED6WO6W4B4SVNTMIDG67JHP7OVGMDQGVFE2GHCH4HSKAHQ). It uses the [native XLM asset contract](https://stellar.expert/explorer/testnet/contract/CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC).
+
+The electricity bill had a target of 3 test XLM. A [1 XLM transfer](https://stellar.expert/explorer/testnet/tx/709c7fb98030fe16f74653db78579f5f5d2769498157b5721748fc717dea0132) left 2 XLM due. Attempting 2.0000001 XLM was rejected during preflight. Both parties’ balances and the funded amount stayed unchanged. A [second transfer of 2 XLM](https://stellar.expert/explorer/testnet/tx/57d2b9af2e04fadd4de90c51ff6314b6c0983e49d80b9a4ab53cdddeeac50d2a) settled the target. The second bill, for medication, was opened with a 5 XLM target for interactive testing.
+
 ## Try it
 
 Open the app to see the example bills and their progress. Only Stellar Testnet and faucet-funded test XLM are used. Open the voting screen to explore the family’s original priority-setting flow. Bill labels in this demo are synthetic.
