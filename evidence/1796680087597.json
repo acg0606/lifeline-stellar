@@ -1,0 +1,61 @@
+{
+  "network": "testnet",
+  "contractId": "CBDXSILASB2LJ75EUQXCWQXCXEOAARZPBEONRJJSQ76Q5GHU4EJO3UXR",
+  "cycle": 1796680087597,
+  "needs": [
+    "275377979475409087119870858746942546128080596764761372498370288951453758869",
+    "395919918363600854760553194115454687812655818099509772277356845797831340327",
+    "370596068289267071564193284153788689984660458015614370970956144642330380843",
+    "428406906654267088406949183083130149787234625869644242839386686513086023051"
+  ],
+  "tally": [
+    0,
+    0,
+    12,
+    0
+  ],
+  "receipts": [
+    {
+      "label": "open",
+      "method": "open_bills",
+      "hash": "8b958ba6eb93e903f8d606d86e7940111c5233cabcdd1e9c43135c403ad8edf2",
+      "ledger": 6131293,
+      "result": null
+    },
+    {
+      "label": "valid",
+      "method": "cast_vote",
+      "hash": "e0dc970fc3abf6d150b6fe3f03aa5f2ae54c62cfaf398cda111ab6fe3e6a1d38",
+      "ledger": 6131294,
+      "result": "Counted"
+    },
+    {
+      "label": "invalid",
+      "method": "cast_vote",
+      "hash": "86735082d755107dbaf848f65a0b83b683bc059fd902fe7a550ac6cb576d10a9",
+      "ledger": 6131295,
+      "result": "InvalidProof"
+    },
+    {
+      "label": "repeat",
+      "method": "cast_vote",
+      "hash": "386e569d6405869ddc95f2b6080064f6c3c6bce051ad5ca9a343018c3a1256bd",
+      "ledger": 6131296,
+      "result": "AlreadyVoted"
+    },
+    {
+      "label": "unregistered",
+      "method": "cast_vote",
+      "hash": "fd99d7b9ea020c1579c5de4c27814ada89671405f95a37df03a9ceb16cf0ce05",
+      "ledger": 6131297,
+      "result": "UnknownNeed"
+    },
+    {
+      "label": "close",
+      "method": "close_round",
+      "hash": "75eda897a8c408fb45228786b6c6acfdda809b0b00a0ead78143d777044a2289",
+      "ledger": 6131298,
+      "result": null
+    }
+  ]
+}

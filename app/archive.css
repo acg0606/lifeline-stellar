@@ -58,7 +58,10 @@ h1 { font-size: clamp(43px,4.9vw,71px); font-weight: 650; letter-spacing: -.065e
 .hero-description { color: #e0e4f1; font-size: 15px; max-width: 40ch; line-height: 1.6; }
 .hero-action { width: fit-content; gap: 17px; min-height: 44px; padding: 10px 15px; margin-top: 19px; border-radius: 8px; background: var(--gold); color: var(--night); font-weight: 800; font-size: 13px; }
 .hero-action:hover { background: #ffdcaf; }
-.workspace { margin-top: 20px; display: grid; grid-template-columns: 1.35fr 1fr; gap: 18px; align-items: stretch; }
+.round-picker { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin: 20px 0 12px; }
+.round-picker label { color: var(--navy); font-size: 14px; font-weight: 750; }
+.round-picker select { border: 1px solid #aeb4bf; background: var(--surface); color: var(--night); border-radius: 8px; min-height: 44px; max-width: 100%; padding: 7px 12px; font: inherit; font-size: 14px; }
+.workspace { margin-top: 12px; display: grid; grid-template-columns: 1.35fr 1fr; gap: 18px; align-items: stretch; }
 .panel { min-width: 0; padding: clamp(23px,2.55vw,36px); border-radius: 16px; }
 .proof { background: var(--surface); border: 1px solid var(--line); }
 .result { background: var(--wash); border: 1px solid #d2dce7; }
@@ -92,7 +95,7 @@ legend { font-size: 12px; font-weight: 800; padding: 0; margin-bottom: 7px; }
 .closed span { height: 7px; width: 7px; border-radius: 50%; background: var(--blue); }
 .scores { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .score-number { display: block; font: 620 clamp(44px,4.1vw,65px)/1.12 Manrope, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: -.075em; color: var(--navy); }
-.score-1 .score-number { color: #52637d; }
+.score:not(.leading) .score-number { color: #52637d; }
 .score-name { gap: 6px; font-size: 13px; font-weight: 700; }
 .share-track { margin: 15px 0 2px; height: 6px; border-radius: 4px; background: #c4ceda; overflow: hidden; }
 .share-track span { display: block; height: 100%; background: linear-gradient(90deg,#264f86 0%, #3e5e8d 65%,var(--copper) 100%); }
@@ -108,6 +111,7 @@ legend { font-size: 12px; font-weight: 800; padding: 0; margin-bottom: 7px; }
 .rejected { color: var(--invalid); background: #f6e4d9; }
 .replayed { color: var(--blue); background: #e1e8f2; }
 .receipt-name { font-weight: 730; font-size: 14px; }
+.receipt-name code { display: block; margin-top: 2px; font: 500 11px/1.4 ui-monospace, monospace; color: var(--muted); }
 .ledger small { color: var(--muted); font: 500 11px/1.4 ui-monospace, monospace; }
 .external { color: var(--muted); }
 .privacy { border-block: 1px solid var(--line); margin-bottom: 38px; }

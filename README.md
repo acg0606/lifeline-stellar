@@ -2,9 +2,9 @@
 
 Vila Estelar helps a household make a financial recovery plan. The beneficiary lists the bills they want help prioritizing, from rent and utilities to transport and medication. Supporters vote for a bill using fictional credits. The beneficiary sees the bills ranked by support, including ties, and can mark bills as paid in their personal plan. The app does not collect or transfer money.
 
-[Open the live Stellar app](https://acg0606.github.io/lifeline-stellar/) · [Watch the 34-second gameplay demo](https://acg0606.github.io/lifeline-stellar/demo/vila-estelar.mp4) · [Watch the 55-second testnet demo in Portuguese](https://acg0606.github.io/lifeline-stellar/demo/lifeline-stellar.mp4)
+[Open the live Stellar app](https://acg0606.github.io/lifeline-stellar/) · [Watch the household recovery demo](https://acg0606.github.io/lifeline-stellar/demo/lifeline-stellar.mp4) · [Download the pitch](demo/Vila-Estelar-Pitch.pdf)
 
-The historical [two-bill testnet receipt log](evidence/1795727221965.json) records the accepted ballot, altered ballot and replay. The [Caatinga friction log](FRICTION.md) documents the build and deploy observations.
+In the live four-bill testnet demonstration, rent received 12 credits. The Soroban contract rejected the same proof redirected to another registered bill, a replay of the accepted ballot, and an unregistered destination. The resulting totals were `[0, 0, 12, 0]`. Inspect the [six transaction receipts](evidence/1796680087597.json), [public proof and inputs](evidence/ballot-1796680087597.json), [Caatinga deployment artifact](evidence/deployment-1796680087597.json) and [Caatinga friction log](FRICTION.md). The [earlier two-bill reference](evidence/1795727221965.json) remains available.
 
 ## Try the interface
 
@@ -21,7 +21,7 @@ Choose **Doador** to use a separate supporter profile. Reserve fictional credits
 
 The local game creates and verifies a fresh Groth16 proof in the browser. The network contract supports up to 64 distinct bills per round. To invite others, publish the round before its first vote and share one private invitation per supporter. Seat 1 belongs to the local supporter. Each invitation discloses bill labels to its holder, so use fictional labels for the public demo. The contract receives salted bill commitments and voting credits. It does not receive bill amounts, due dates or payment checkmarks.
 
-**Arquivo ZK** preserves the original two-bill reference round and its accepted, rejected and repeated ballots. The 55-second technical video follows this historical round. The playable interface supports household lists. Existing two-bill rounds and invitations retain their original adapter.
+**Arquivo ZK** lets you inspect the proof and on-chain receipts. The repository preserves the original two-bill reference round and its accepted, rejected and repeated ballots. The [55-second reference video](https://acg0606.github.io/lifeline-stellar/demo/lifeline-stellar-reference.mp4) follows this historical round. The playable interface supports household lists. Existing two-bill rounds and invitations retain their original adapter.
 
 ## Reproduce a new testnet deployment
 
@@ -53,7 +53,7 @@ npm run web:build
 
 The repository contains the original deployment artifact. In a fresh checkout, `--force` creates your own contract instance and updates your **local** artifact, so you can administer your demo round. Caatinga embeds a fresh verification key on every development build. Use the proof, key and WASM from the same build. Preserve released artifacts when reproducing the project.
 
-The testnet script opens the round, submits a valid proof, changes the public destination and resubmits the same proof, repeats the original vote and closes the round. It checks transaction finality via Stellar RPC, the contract return values and both totals after each attempt. Logical rejections are finalized transactions returning `InvalidProof` or `AlreadyVoted`. Receipts are stored under `evidence/`. For a new demo on the same instance, use `npm run fixture` and `npm run zk:prove` to prepare a fresh cycle after the previous one closes.
+The testnet script opens the round, submits a valid proof, changes the public destination and resubmits the same proof, repeats the original vote and closes the round. It checks transaction finality via Stellar RPC, the contract return values and every bill’s total after each attempt. The four-bill fixture chooses the third option and also checks that an unregistered option returns `UnknownNeed`. Logical rejections are finalized transactions returning `InvalidProof` or `AlreadyVoted`. Receipts are stored under `evidence/`. For a new demo on the same instance, use `npm run fixture` and `npm run zk:prove` to prepare a fresh cycle after the previous one closes.
 
 ## Circuit and contract
 
@@ -68,12 +68,26 @@ The hash uses the width-three BLS12-381 scalar-field Poseidon2 parameters from [
 - The organizer controls the roster, allowances, contract upgrade and round boundaries. The proof establishes one vote per issued credential per round. One human can hold several credentials if the organizer issues them.
 - The synthetic fixture acts as both issuer and supporter on one development machine. A production enrollment flow would have holders generate their own secrets and send commitments to the issuer. The proving script reads the witness locally. Treat a shared credential as a bearer credential.
 - An observer can see the submitting wallet, timing, weight, opaque need ID, nullifier and totals. The sender can be correlated with other wallet activity. A copied proof can be submitted first, but cannot redirect the vote or count it twice. Reusing the same secret and cycle ID in other instances can correlate nullifiers.
-- The demo assigns salted commitments to sample bill labels. The proof says nothing about the existence, balance or payment of a real debt. There are no transfers. The public sample explicitly reveals its two fictional labels for demonstration.
+- The demo assigns salted commitments to sample bill labels. The proof says nothing about the existence, balance or payment of a real debt. There are no transfers. The public reference rounds use fictional labels. Invited supporters can read the labels on their ballots. A beneficiary’s amounts, due dates and paid checkmarks are kept in their local browser storage.
 - The single-party Groth16 setup is for testnet. Private input, local secrets and proving intermediate files are excluded from Git. The public ballot includes the verification key, proof and public signals needed to independently replay the verification.
 
 ## Browser proof kit
 
-The playable edition serves one matched development release from `public/kit` and `app/game/key.json`. The archived CLI verifier and evidence retain their original key. To rebuild the browser kit, use a fresh checkout, run `npm ci`, `npm run fixture`, `npm run zk:build`, `npm run zk:prove`, `npm run test:proof` and `npm run build`. Copy `.artifacts/zk/main/main_js/main.wasm` to `public/kit/vote.wasm`, `circuit_final.zkey` from the circuit artifact directory to `public/kit/vote.zkey`, `verification_key.json` from the same directory to `app/game/key.json` and `contracts/verifier/target/wasm32v1-none/release/verifier.wasm` to `public/kit/verifier.wasm`. Release all four files together. A new ceremony changes the verifier hash. Existing browser invitations depend on their release's code hash.
+The playable edition serves one matched development release from `public/kit` and `app/game/key.json`. The archived CLI verifier and evidence retain their original key. To build the household contract for the existing browser proving key, install the pinned Rust toolchain and run:
+ 
+```sh
+npm ci
+node scripts/build-browser-verifier.mjs
+npm run web:build
+```
+
+The script compares the verification key derived from the published proving key, embeds it in a temporary copy of the contract, checks the new exports and writes `public/kit/verifier-v2.wasm`. Keep `public/kit/verifier.wasm` available for old invitations. Run the following in a fresh checkout to reproduce a four-bill deployment with the same browser key. Use a new local signing alias. The script generates the identity, funds it through Friendbot, deploys with Caatinga, and writes only public receipts, proof and deployment metadata to the output directory.
+
+```sh
+CAATINGA_SOURCE=household-reproduction EVIDENCE_DIR="$PWD/public-receipts" bash scripts/testnet-household.sh
+```
+
+The `Household voting checks` workflow also builds the kit, tests Soroban, and exercises a five-bill journey in Chromium. The optional testnet job performs the four-bill deployment. A new development ceremony produces a different key. Existing invitations remain tied to their original contract.
 
 Nicknames are local. The issuer knows all four seat secrets. The invite fragment contains one bearer credential, the circle name and all shared bill labels. Anyone with a copy can read it and can spend that seat first. Use fictional labels, send each link privately and keep the browser storage on a trusted device. Clearing site data removes local profiles, invitations and testnet signing keys. The donor’s credit reservation is a local game mechanic. The circuit enforces the issued allowance. Local results can be edited by their device owner. Only testnet mode enforces one vote per credential across devices. There is no real-money donation, identity check, funding guarantee or private tally.
 
