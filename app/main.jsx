@@ -22,6 +22,7 @@ import { MAX_TESTNET_BILLS, privateBill, recordPayment } from './game/bills';
 import { change, load, watch } from './game/store';
 import { Home, RoleBar, Score, Steps, Title, Top } from './game/design';
 import './style.css';
+const Payments = lazy(() => import('./payments/Payments'));
 const Archive = lazy(() => import('./Archive'));
 const net = () => import('./game/network');
 const hasListVerifier = Object.keys(
@@ -945,9 +946,21 @@ function App() {
       )}
       <footer className="shell bottom">
         <span>✦ &nbsp; LIFELINE STELLAR</span>
-        <span>Créditos fictícios · Sem transferência de dinheiro</span>
+        <a href="#pagamentos">Abrir pagamentos em XLM de teste</a>
       </footer>
     </div>
   );
 }
-createRoot(document.getElementById('root')).render(<App />);
+function Entry() {
+  const isPayments = () => ['', '#', '#pagamentos'].includes(location.hash);
+  const [payments, setPayments] = useState(isPayments);
+  useEffect(() => {
+    const onHash = () => setPayments(isPayments());
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+  return payments
+    ? <Suspense fallback={<p role="status">Abrindo pagamentos…</p>}><Payments /></Suspense>
+    : <App />;
+}
+createRoot(document.getElementById('root')).render(<Entry />);
