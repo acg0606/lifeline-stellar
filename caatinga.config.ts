@@ -4,6 +4,15 @@ export default defineConfig({
   project: "lifeline-stellar",
   defaultNetwork: "testnet",
   contracts: {
+    recovery: {
+      path: "./contracts/recovery",
+      wasm: "./contracts/recovery/target/wasm32v1-none/release/recovery.wasm",
+      deployArgs: {
+        admin: process.env.RECOVERY_ADMIN || "${source.address}",
+        // Native XLM Stellar Asset Contract on the configured testnet.
+        asset: process.env.RECOVERY_ASSET || "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"
+      }
+    },
     verifier: {
       path: "./contracts/verifier",
       wasm: "./contracts/verifier/target/wasm32v1-none/release/verifier.wasm",

@@ -1,0 +1,105 @@
+name: Recovery payments
+on:
+  push:
+    branches: [caatinga/195e5261]
+  workflow_dispatch:
+    inputs:
+      testnet:
+        type: boolean
+        default: false
+        description: Deploy to Stellar testnet and record payment evidence
+permissions:
+  contents: read
+jobs:
+  tests:
+    name: Recovery contract tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Prepare Rust
+        run: rustup toolchain install 1.91.1 --profile minimal
+      - uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git/db
+            contracts/recovery/target/debug
+          key: recovery-native-1.91.1-${{ runner.os }}-${{ hashFiles('contracts/recovery/Cargo.lock', 'contracts/recovery/Cargo.toml') }}
+      - run: cargo +1.91.1 test --locked --manifest-path contracts/recovery/Cargo.toml
+
+  build:
+    name: Caatinga build and testnet evidence
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Prepare Rust and the Stellar contract target
+        run: |
+          rustup toolchain install 1.91.1 --profile minimal --target wasm32v1-none
+          rustup override set 1.91.1
+      - uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git/db
+            contracts/recovery/target/release
+            contracts/recovery/target/wasm32v1-none
+          key: recovery-wasm-1.91.1-${{ runner.os }}-${{ hashFiles('contracts/recovery/Cargo.lock', 'contracts/recovery/Cargo.toml') }}
+      - name: Install verified Stellar CLI 28.0.0
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o stellar.tgz https://github.com/stellar/stellar-cli/releases/download/v28.0.0/stellar-cli-28.0.0-x86_64-unknown-linux-gnu.tar.gz
+          echo '207544486734fccb4df1afc4a7745478f9f1e21688b2f9506f0ef36f60ce3fdc  stellar.tgz' | sha256sum --check
+          mkdir stellar-tool
+          tar -xzf stellar.tgz -C stellar-tool
+          binary=$(find stellar-tool -type f -name stellar -print -quit)
+          install -D -m 755 "$binary" "$RUNNER_TEMP/stellar-bin/stellar"
+          echo "$RUNNER_TEMP/stellar-bin" >> "$GITHUB_PATH"
+          echo "$GITHUB_WORKSPACE/node_modules/.bin" >> "$GITHUB_PATH"
+      - name: Build Recovery with Caatinga
+        run: |
+          ctg build recovery
+          sha256sum contracts/recovery/target/wasm32v1-none/release/recovery.wasm
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: recovery-contract
+          path: contracts/recovery/target/wasm32v1-none/release/recovery.wasm
+          if-no-files-found: error
+      - name: Record a payment with disposable testnet accounts
+        if: inputs.testnet || contains(github.event.head_commit.message, '[testnet-payments]')
+        env:
+          CAATINGA_SOURCE: recovery-ci
+          EVIDENCE_DIR: ${{ runner.temp }}/public-recovery
+          PAYMENTS_EVIDENCE_DIR: ${{ runner.temp }}/public-recovery
+        run: |
+          mkdir -p "$EVIDENCE_DIR"
+          node scripts/payments/recovery-testnet.mjs
+          jq empty "$EVIDENCE_DIR/recovery-testnet.json"
+          test -s "$EVIDENCE_DIR/estimates.txt"
+          jq -e '.networks.testnet.contracts.recovery.contractId | startswith("C")' caatinga.artifacts.json >/dev/null
+          install -m 644 caatinga.artifacts.json "$EVIDENCE_DIR/deployment.json"
+          jq -r '.networks.testnet.contracts.recovery | "Recovery contract: " + .contractId + "  WASM SHA-256: " + .wasmHash' "$EVIDENCE_DIR/deployment.json"
+      - name: Upload public recovery evidence
+        if: inputs.testnet || contains(github.event.head_commit.message, '[testnet-payments]')
+        id: evidence
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: recovery-evidence
+          path: |
+            ${{ runner.temp }}/public-recovery/recovery-testnet.json
+            ${{ runner.temp }}/public-recovery/estimates.txt
+            ${{ runner.temp }}/public-recovery/deployment.json
+          if-no-files-found: error
+      - name: Print evidence artifact ID
+        if: steps.evidence.outcome == 'success'
+        run: echo 'recovery-evidence artifact ${{ steps.evidence.outputs.artifact-id }} at ${{ steps.evidence.outputs.artifact-url }}'
