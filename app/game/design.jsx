@@ -10,28 +10,42 @@ import {
   VolumeX,
   Coins,
 } from 'lucide-react';
-import { billRanking, formatCents } from './bills';
-import harbor from '../assets/harbor.webp';
-import moradora from '../assets/moradora.png';
-import doador from '../assets/doador.png';
+import { billRanking } from './bills';
+import { LOCALES, formatCents, formatDueDate, getLang, t } from './i18n';
+import heroHq from '../assets/hero-hq.webp';
+import liaHq from '../assets/lia-hq.webp';
+import nicoHq from '../assets/nico-hq.webp';
+
 export const roles = {
   owner: {
-    title: 'Beneficiário',
-    action: 'Preciso de apoio',
-    description:
-      'Cadastre as contas do seu círculo e acompanhe a ordem de prioridade.',
-    img: moradora,
+    titleKey: 'roleOwnerTitle',
+    actionKey: 'roleOwnerAction',
+    descKey: 'roleOwnerDesc',
+    img: liaHq,
     code: '01',
   },
   donor: {
-    title: 'Doador',
-    action: 'Quero apoiar',
-    description:
-      'Entre em um círculo e use seus créditos para votar em uma despesa.',
-    img: doador,
+    titleKey: 'roleDonorTitle',
+    actionKey: 'roleDonorAction',
+    descKey: 'roleDonorDesc',
+    img: nicoHq,
     code: '02',
   },
 };
+
+function rankLabel(rank) {
+  const lang = getLang();
+  if (lang === 'pt-BR') return rank + 'º';
+  if (lang === 'en') {
+    const suffix =
+      rank % 100 >= 11 && rank % 100 <= 13
+        ? 'th'
+        : { 1: 'st', 2: 'nd', 3: 'rd' }[rank % 10] || 'th';
+    return rank + suffix;
+  }
+  return '第 ' + rank;
+}
+
 export function Avatar({ role }) {
   return (
     <span className={'portrait ' + role}>
@@ -39,7 +53,7 @@ export function Avatar({ role }) {
     </span>
   );
 }
-export function Top({ screen, go, sound, toggle, busy }) {
+export function Top({ screen, go, sound, toggle, busy, lang, onLang }) {
   return (
     <header className="top">
       <div className="shell top-inner">
@@ -47,7 +61,7 @@ export function Top({ screen, go, sound, toggle, busy }) {
           className="wordmark"
           disabled={busy}
           onClick={() => go('home')}
-          aria-label="Lifeline Stellar, início"
+          aria-label={t('brandHome')}
         >
           <span className="brandtile">
             <Gamepad2 size={23} />
@@ -62,23 +76,35 @@ export function Top({ screen, go, sound, toggle, busy }) {
             aria-current={screen === 'home' ? 'page' : undefined}
             onClick={() => go('home')}
           >
-            <Map /> Vila
+            <Map /> {t('navVila')}
           </button>
           <button
             disabled={busy}
             aria-current={screen === 'archive' ? 'page' : undefined}
             onClick={() => go('archive')}
           >
-            <BookOpen /> Arquivo ZK
+            <BookOpen /> {t('navArchive')}
           </button>
         </nav>
+        <label className="lang-select">
+          <span className="sr-only">{t('langLabel')}</span>
+          <select
+            value={lang}
+            aria-label={t('langLabel')}
+            onChange={(e) => onLang(e.target.value)}
+          >
+            {LOCALES.map((l) => (
+              <option key={l.code} value={l.code}>
+                {l.label}
+              </option>
+            ))}
+          </select>
+        </label>
         <button
           className="audio"
           onClick={toggle}
           aria-pressed={sound}
-          aria-label={
-            sound ? 'Desativar efeitos sonoros' : 'Ativar efeitos sonoros'
-          }
+          aria-label={sound ? t('soundOff') : t('soundOn')}
         >
           {sound ? <AudioLines /> : <VolumeX />}
         </button>
@@ -90,39 +116,33 @@ export function Home({ go, state }) {
   return (
     <main id="main" className="shell home">
       <div className="landscape">
-        <img
-          className="scene"
-          src={harbor}
-          alt="Vila costeira em pixel art. Um farol ilumina o porto ao pôr do sol."
-        />
+        <img className="scene" src={heroHq} alt={t('heroAlt')} />
         <div className="vignette" />
         <div className="hud">
-          <span className="lamp" /> MAPA DA VILA
+          <span className="lamp" /> {t('mapLabel')}
         </div>
         <div className="land-copy">
           <div className="world">
-            <i /> PORTO 01
+            <i /> {t('portLabel')}
           </div>
           <h1>
             Vila
             <br />
             <em>Estelar</em>
           </h1>
-          <p>
-            Qual conta precisa de apoio primeiro? Vote com seu círculo para decidir.
-          </p>
+          <p>{t('heroText')}</p>
         </div>
         <div className="coords" aria-hidden="true">
-          <span>✦</span> PORTO ESTELAR
+          <span>✦</span> {t('coordsLabel')}
         </div>
       </div>
       <section className="roles-section">
         <div className="roles-heading">
           <div>
             <div className="micro">
-              <Gamepad2 /> SELEÇÃO DE PERSONAGEM
+              <Gamepad2 /> {t('selectKicker')}
             </div>
-            <h2>Escolha seu papel</h2>
+            <h2>{t('chooseRole')}</h2>
           </div>
           <span className="role-count" aria-hidden="true">
             01 <i /> 02
@@ -137,13 +157,13 @@ export function Home({ go, state }) {
             >
               <Avatar role={id} />
               <span className="role-text">
-                <small>JOGADOR {r.code}</small>
-                <strong>{r.title}</strong>
-                <span>{r.description}</span>
+                <small>{t('playerCode', { code: r.code })}</small>
+                <strong>{t(r.titleKey)}</strong>
+                <span>{t(r.descKey)}</span>
                 <b>
                   {state[id]
-                    ? 'Continuar como ' + r.title.toLowerCase()
-                    : r.action}{' '}
+                    ? t('continueAs', { role: t(r.titleKey).toLowerCase() })
+                    : t(r.actionKey)}{' '}
                   <ArrowRight size={15} />
                 </b>
               </span>
@@ -158,9 +178,9 @@ export function RoleBar({ role, go, busy }) {
   return (
     <div className="rolebar">
       <button disabled={busy} className="back" onClick={() => go('home')}>
-        <ArrowLeft size={16} /> Vila
+        <ArrowLeft size={16} /> {t('backVila')}
       </button>
-      <div className="switcher" aria-label="Alternar visão">
+      <div className="switcher" aria-label={t('switchView')}>
         {Object.entries(roles).map(([id, r]) => (
           <button
             key={id}
@@ -169,7 +189,7 @@ export function RoleBar({ role, go, busy }) {
             disabled={busy}
             onClick={() => go(id)}
           >
-            {r.title}
+            {t(r.titleKey)}
           </button>
         ))}
       </div>
@@ -181,7 +201,9 @@ export function Title({ role, title, subtitle }) {
     <div className={'journey-title ' + role}>
       <Avatar role={role} />
       <div>
-        <div className="micro">VISÃO DO {roles[role].title.toUpperCase()}</div>
+        <div className="micro">
+          {t('roleView', { role: t(roles[role].titleKey).toUpperCase() })}
+        </div>
         <h1>{title}</h1>
         <p>{subtitle}</p>
       </div>
@@ -211,45 +233,72 @@ export function Score({ circle: c, owner = false, onPaid, busy }) {
   return (
     <div className="pane scores-pane">
       <div className="micro">
-        <Flag /> PRIORIDADE DAS CONTAS
+        <Flag /> {t('priorityKicker')}
       </div>
-      <h2>{c.open ? 'Ranking da votação' : 'Ranking final'}</h2>
-      {c.open && <p>{total ? 'A ordem muda a cada voto.' : 'Aguardando o primeiro voto.'}</p>}
+      <h2>{c.open ? t('rankingOpen') : t('rankingFinal')}</h2>
+      {c.open && (
+        <p>{total ? t('orderChanges') : t('waitingVote')}</p>
+      )}
       {!c.open && (
         <p className="winner">
           {leaders.length > 1
-            ? 'Empate em primeiro lugar: ' + leaders.map((r) => r.label).join(', ')
-            : leaders.length ? '★ ' + leaders[0].label : 'Rodada sem votos.'}
+            ? t('tieFirst', { labels: leaders.map((r) => r.label).join(', ') })
+            : leaders.length
+              ? t('leaderStar', { label: leaders[0].label })
+              : t('noVotes')}
         </p>
       )}
-      <ol className="bill-ranking" aria-label="Contas por créditos recebidos">
+      <ol className="bill-ranking" aria-label={t('rankingAria')}>
         {rows.map(({ label, index, credits, rank }) => (
           <li className={'tally t' + (index % 2)} key={index}>
             <div>
-              <span>{total ? rank + 'º · ' : ''}{label}</span>
-              <strong>{credits} <Coins size={15} aria-label="créditos" /></strong>
+              <span>
+                {total ? rankLabel(rank) + ' · ' : ''}
+                {label}
+              </span>
+              <strong>
+                {credits}{' '}
+                <Coins size={15} aria-label={t('creditsLabel')} />
+              </strong>
             </div>
             <div className="track" aria-hidden="true">
-              <i style={{ width: (total ? (credits / total) * 100 : 0) + '%' }} />
+              <i
+                style={{ width: (total ? (credits / total) * 100 : 0) + '%' }}
+              />
             </div>
             {owner && (
               <div className="bill-private">
-                {c.privateBills?.[index]?.cents != null && <span>{formatCents(c.privateBills[index].cents)}</span>}
-                {c.privateBills?.[index]?.dueDate && <span>Vence em {c.privateBills[index].dueDate.split('-').reverse().join('/')}</span>}
-                {!c.open && <label>
-                  <input type="checkbox" checked={!!c.privateBills?.[index]?.paid} disabled={busy}
-                    aria-label={'Conta paga: ' + label} onChange={(e) => onPaid(index, e.target.checked)} />
-                  Conta paga
-                </label>}
+                {c.privateBills?.[index]?.cents != null && (
+                  <span>{formatCents(c.privateBills[index].cents)}</span>
+                )}
+                {c.privateBills?.[index]?.dueDate && (
+                  <span>
+                    {t('dueOn', {
+                      date: formatDueDate(c.privateBills[index].dueDate),
+                    })}
+                  </span>
+                )}
+                {!c.open && (
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={!!c.privateBills?.[index]?.paid}
+                      disabled={busy}
+                      aria-label={t('paidBillAria', { label })}
+                      onChange={(e) => onPaid(index, e.target.checked)}
+                    />
+                    {t('paidBill')}
+                  </label>
+                )}
               </div>
             )}
           </li>
         ))}
       </ol>
-      {owner && !c.open && <p className="fine">Marque as contas que você já pagou. Este controle fica neste aparelho.</p>}
+      {owner && !c.open && <p className="fine">{t('markPaidHint')}</p>}
       <div className="fine">
-        {c.spent.length} de 4 credenciais usadas ·{' '}
-        {c.network === 'testnet' ? 'Stellar Testnet' : 'Rodada neste aparelho'}
+        {t('credentialsUsed', { used: c.spent.length })} ·{' '}
+        {c.network === 'testnet' ? t('routeTestnet') : t('roundLocal')}
       </div>
     </div>
   );

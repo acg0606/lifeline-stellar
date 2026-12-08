@@ -10,8 +10,11 @@ import historicalBallot from './ballot.json';
 import historicalRound from '../evidence/1795727221965.json';
 import circleWide from './assets/circle-wide.webp';
 import circleSmall from './assets/circle-small.webp';
+import { t } from './game/i18n';
 import './archive.css';
 
+// Bill names below are evidence data: they must match the recorded ballots
+// and are never translated. Only the interface strings use t().
 const bills = [
   { name: 'Conta de luz', Icon: Lightbulb },
   { name: 'Transporte', Icon: BusFront },
@@ -19,26 +22,26 @@ const bills = [
   { name: 'Mercado', Icon: ShoppingBasket },
 ];
 const records = [
-  { title: 'Quatro contas da casa', ballot: householdBallot, round: householdRound },
-  { title: 'Histórico · duas contas', ballot: historicalBallot, round: historicalRound },
+  { titleKey: 'fourBills', ballot: householdBallot, round: householdRound },
+  { titleKey: 'historyTwo', ballot: historicalBallot, round: historicalRound },
 ];
 const explorer = 'https://stellar.expert/explorer/testnet';
 const outcomes = {
-  open: { label: 'Rodada aberta', Icon: Network, tone: 'replayed' },
-  valid: { label: 'Voto aceito', Icon: CircleCheck, tone: 'accepted' },
-  invalid: { label: 'Prova inválida rejeitada', Icon: CircleX, tone: 'rejected' },
-  repeat: { label: 'Voto repetido bloqueado', Icon: Repeat2, tone: 'replayed' },
-  unregistered: { label: 'Conta fora da lista rejeitada', Icon: CircleX, tone: 'rejected' },
-  close: { label: 'Rodada encerrada', Icon: LockKeyhole, tone: 'replayed' },
+  open: { labelKey: 'outcomeOpen', Icon: Network, tone: 'replayed' },
+  valid: { labelKey: 'outcomeValid', Icon: CircleCheck, tone: 'accepted' },
+  invalid: { labelKey: 'outcomeInvalid', Icon: CircleX, tone: 'rejected' },
+  repeat: { labelKey: 'outcomeRepeat', Icon: Repeat2, tone: 'replayed' },
+  unregistered: { labelKey: 'outcomeUnregistered', Icon: CircleX, tone: 'rejected' },
+  close: { labelKey: 'outcomeClose', Icon: LockKeyhole, tone: 'replayed' },
 };
 
 function Intro() {
   return <section className="hero" aria-labelledby="titulo">
     <picture className="hero-art"><source media="(max-width: 600px)" srcSet={circleSmall}/><img src={circleWide} width="1100" height="733" alt="" fetchPriority="high"/></picture>
-    <div className="hero-copy"><p className="eyebrow"><span aria-hidden="true"/>Rodada de demonstração</p>
-      <h1 id="titulo">Círculo de apoio</h1>
-      <p className="hero-description">Qual despesa o círculo decidiu priorizar? Confira a prova do voto e o resultado registrado na rede.</p>
-      <a className="hero-action" href="#verificacao">Conferir um voto <ArrowDown size={16} aria-hidden="true"/></a>
+    <div className="hero-copy"><p className="eyebrow"><span aria-hidden="true"/>{t('demoRound')}</p>
+      <h1 id="titulo">{t('archiveTitle')}</h1>
+      <p className="hero-description">{t('archiveIntro')}</p>
+      <a className="hero-action" href="#verificacao">{t('checkVote')} <ArrowDown size={16} aria-hidden="true"/></a>
     </div>
   </section>;
 }
@@ -48,9 +51,9 @@ function ProofPanel({ ballot, options }) {
   const [choice, setChoice] = useState(original);
   const [status, setStatus] = useState('ready');
   const feedback = {
-    valid: { text: `Prova válida. O voto corresponde à despesa “${options[choice].name}”.`, Icon: CircleCheck },
-    invalid: { text: `Prova inválida. Ao trocar a despesa para “${options[choice].name}”, a verificação falha.`, Icon: CircleX },
-    error: { text: 'Falha ao verificar a prova. Tente novamente.', Icon: CircleAlert },
+    valid: { text: t('proofValid', { bill: options[choice].name }), Icon: CircleCheck },
+    invalid: { text: t('proofInvalid', { bill: options[choice].name }), Icon: CircleX },
+    error: { text: t('proofError'), Icon: CircleAlert },
   };
   const message = feedback[status];
   const busy = status === 'checking';
@@ -67,10 +70,10 @@ function ProofPanel({ ballot, options }) {
     } catch { setStatus('error'); }
   }
   return <section id="verificacao" tabIndex="-1" className="panel proof" aria-labelledby="proof-heading">
-    <div className="section-label"><Fingerprint size={16} aria-hidden="true"/> No seu dispositivo</div>
-    <h2 id="proof-heading">Verificar a prova</h2>
-    <p className="summary">A prova foi gerada para a despesa “{options[original].name}”. Verifique o voto original ou escolha outra conta para testar o que acontece quando o destino muda.</p>
-    <form onSubmit={verify}><fieldset disabled={busy}><legend>Despesa informada</legend>
+    <div className="section-label"><Fingerprint size={16} aria-hidden="true"/> {t('onDevice')}</div>
+    <h2 id="proof-heading">{t('verifyProof')}</h2>
+    <p className="summary">{t('proofSummary', { bill: options[original].name })}</p>
+    <form onSubmit={verify}><fieldset disabled={busy}><legend>{t('expenseLegend')}</legend>
       <div className="choices">{options.map(({ name, Icon }, i) =>
         <label key={name} className="choice">
           <input type="radio" name="despesa" checked={choice === i} onChange={() => { setChoice(i); setStatus('ready'); }}/>
@@ -81,7 +84,7 @@ function ProofPanel({ ballot, options }) {
       )}</div>
     </fieldset>
       <button className="verify" type="submit" disabled={busy}>{busy ? <LoaderCircle className="spinner" size={18}/> : <ShieldCheck size={18}/>}
-        {busy ? 'Verificando…' : 'Verificar prova localmente'}</button>
+        {busy ? t('verifying') : t('verifyLocal')}</button>
     </form>
     <div role="status" aria-live="polite" aria-atomic="true">
       {message && <div className={'feedback ' + status}><message.Icon size={18} aria-hidden="true"/>{message.text}</div>}
@@ -94,14 +97,14 @@ function ResultPanel({ round, options }) {
   const largest = Math.max(...round.tally);
   const share = total ? largest / total * 100 : 0;
   return <section className="panel result" aria-labelledby="result-heading">
-    <div className="section-label"><Network size={16} aria-hidden="true"/> Resultado na rede</div>
-    <h2 id="result-heading">Decisão do círculo</h2>
-    <div className="result-meta"><span className="closed"><span/>Rodada encerrada</span><span>Créditos fictícios</span></div>
+    <div className="section-label"><Network size={16} aria-hidden="true"/> {t('onChain')}</div>
+    <h2 id="result-heading">{t('circleDecision')}</h2>
+    <div className="result-meta"><span className="closed"><span/>{t('roundClosedChip')}</span><span>{t('fictionalCredits')}</span></div>
       <div className="scores">{options.map(({ name, Icon }, i) => <div className={'score' + (round.tally[i] === largest && largest > 0 ? ' leading' : '')} key={name}>
         <span className="score-number">{round.tally[i]}</span><span className="score-name"><Icon size={15} aria-hidden="true"/>{name}</span>
       </div>)}</div>
       <div className="share-track" aria-hidden="true"><span style={{width: share + '%'}}/></div>
-      <a className="text-link" href="#recibos">Ver recibos da rodada <ArrowRight size={16} aria-hidden="true"/></a>
+      <a className="text-link" href="#recibos">{t('viewReceipts')} <ArrowRight size={16} aria-hidden="true"/></a>
   </section>;
 }
 
@@ -109,26 +112,26 @@ function ReceiptSection({ round }) {
   const receipts = round.receipts;
   return <section className="receipts" id="recibos" tabIndex="-1" aria-labelledby="receipts-heading">
     <div className="receipt-intro"><div className="section-label"><Link2 size={16} aria-hidden="true"/> Stellar Testnet</div>
-      <h2 id="receipts-heading">Recibos da rodada</h2>
-      <p className="summary">{receipts.length} transações confirmadas. Abra cada recibo para conferir o que o contrato registrou.</p>
+      <h2 id="receipts-heading">{t('receiptsTitle')}</h2>
+      <p className="summary">{t('receiptsSummary', { n: receipts.length })}</p>
       <a className="contract-link" href={explorer + '/contract/' + round.contractId} target="_blank" rel="noreferrer">
-        Ver contrato <ArrowUpRight size={14} aria-hidden="true"/></a>
+        {t('viewContract')} <ArrowUpRight size={14} aria-hidden="true"/></a>
     </div>
     <ul className="ledger">{receipts.map(receipt => {
-      const { label, Icon, tone } = outcomes[receipt.label];
+      const { labelKey, Icon, tone } = outcomes[receipt.label];
       return <li key={receipt.hash}><a href={explorer + '/tx/' + receipt.hash} target="_blank" rel="noreferrer">
         <span className={'receipt-icon ' + tone}><Icon size={19} aria-hidden="true"/></span>
-        <span className="receipt-name">{label}<code>{receipt.result || receipt.method}</code></span>
-        <small>Ledger {receipt.ledger}</small><ExternalLink className="external" size={15} aria-hidden="true"/>
+        <span className="receipt-name">{t(labelKey)}<code>{receipt.result || receipt.method}</code></span>
+        <small>{t('ledgerN', { n: receipt.ledger })}</small><ExternalLink className="external" size={15} aria-hidden="true"/>
       </a></li>;
     })}</ul>
   </section>;
 }
 
 function Privacy() {
-  return <details className="privacy"><summary><LockKeyhole size={17} aria-hidden="true"/>O que fica privado?<ChevronDown size={17} aria-hidden="true"/></summary>
-    <div className="privacy-grid"><div><LockKeyhole size={18}/><h3>No dispositivo</h3><p>O nome do credor, o valor da dívida e o segredo do apoiador ficam fora do registro público.</p></div>
-      <div><Globe2 size={18}/><h3>Na rede</h3><p>A conta remetente, a escolha codificada e o peso do voto podem ser consultados na Stellar Testnet.</p></div></div>
+  return <details className="privacy"><summary><LockKeyhole size={17} aria-hidden="true"/>{t('privacyQ')}<ChevronDown size={17} aria-hidden="true"/></summary>
+    <div className="privacy-grid"><div><LockKeyhole size={18}/><h3>{t('onDeviceH')}</h3><p>{t('onDeviceT')}</p></div>
+      <div><Globe2 size={18}/><h3>{t('onChainH')}</h3><p>{t('onChainT')}</p></div></div>
   </details>;
 }
 
@@ -139,9 +142,9 @@ export default function Archive() {
   return <div className="archive"><main className="frame" id="inicio">
     <Intro/>
     <div className="round-picker">
-      <label htmlFor="archive-cycle">Rodada no Arquivo ZK</label>
+      <label htmlFor="archive-cycle">{t('archiveRound')}</label>
       <select id="archive-cycle" value={cycle} onChange={event => setCycle(event.target.value)}>
-        {records.map(record => <option key={record.round.cycle} value={record.round.cycle}>{record.title}</option>)}
+        {records.map(record => <option key={record.round.cycle} value={record.round.cycle}>{t(record.titleKey)}</option>)}
       </select>
     </div>
     <div className="workspace"><ProofPanel key={cycle} ballot={ballot} options={options}/><ResultPanel round={round} options={options}/></div>

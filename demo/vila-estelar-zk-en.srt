@@ -1,0 +1,43 @@
+1
+00:00:00,000 --> 00:00:08,189
+It's the end of the month in Vila Estelar. Lia spreads the bills on the table — rent, electricity, transport, groceries, water.
+
+2
+00:00:10,000 --> 00:00:15,580
+Rent and the light bill are already overdue. Everything feels urgent, and nothing can wait.
+
+3
+00:00:20,000 --> 00:00:24,189
+The family talks it over, but no one knows where to start. Every bill matters.
+
+4
+00:00:30,000 --> 00:00:34,919
+So Lia turns to the people she trusts — her support circle. Together, they decide.
+
+5
+00:00:40,000 --> 00:00:44,919
+Nico votes with thirty-six credits. His credential stays secret — only his vote is counted.
+
+6
+00:00:50,000 --> 00:00:54,606
+Groceries first. The ranking is clear, and the family finally knows where to start.
+
+7
+00:01:00,000 --> 00:01:09,963
+This is Vila Estelar. Lia is the beneficiary. She lists five bills — rent, electricity, transport, groceries, water — and opens the circle to her supporters.
+
+8
+00:01:25,000 --> 00:01:32,737
+To join, Nico needs an invite. The secret never shows on screen. He reserves thirty-six credits, picks Groceries, and casts his vote.
+
+9
+00:01:50,000 --> 00:01:58,084
+The vote is a zero-knowledge proof. It is made and checked on his own device. The ranking updates: Groceries first, with thirty-six credits.
+
+10
+00:02:15,000 --> 00:02:22,424
+Lia closes the round and marks Groceries paid. Nothing moves on the network — these are fictional credits. A decision, not a payment.
+
+11
+00:02:40,000 --> 00:02:52,537
+And the proof stays public. In the ZK Archive, the real testnet round counted one ballot and rejected three — including a proof switched to the wrong bill. The credential stays secret. The decision stays visible.

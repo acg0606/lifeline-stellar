@@ -5,22 +5,22 @@
   font-weight: 200 800;
   font-display: swap;
 }
-@font-face {
-  font-family: Pixel;
-  src: url('@fontsource/press-start-2p/files/press-start-2p-latin-400-normal.woff2')
-    format('woff2');
-  font-display: swap;
-}
 :root {
-  color-scheme: dark;
-  --bg: #101426;
-  --surface: #1b2139;
-  --edge: #39415f;
-  --text: #f5efdf;
-  --sub: #bbc1d2;
-  --gold: #ffbe76;
-  --aqua: #97d9cf;
-  --px: Pixel, monospace;
+  color-scheme: light;
+  --bg: #fff6dc;
+  --surface: #fffdf4;
+  --edge: #191410;
+  --text: #191410;
+  --sub: #4a4238;
+  --gold: #b8860b;
+  --aqua: #2b7de9;
+  --px: Manrope, system-ui, sans-serif;
+  --ink: #191410;
+  --paper: #fff6dc;
+  --surface: #fffdf4;
+  --sky: #2b7de9;
+  --sun: #ffd500;
+  --red: #e63b2e;
   --mono: ui-monospace, 'Courier New', monospace;
   color: var(--text);
   background: var(--bg);
@@ -69,8 +69,19 @@ a:focus-visible,
 input:focus-visible,
 select:focus-visible,
 summary:focus-visible {
-  outline: 3px solid #ffdb91;
-  outline-offset: 4px;
+  outline: 3px solid #2b7de9;
+  outline-offset: 3px;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 svg {
   flex-shrink: 0;
@@ -89,9 +100,11 @@ a {
   top: -8rem;
   left: 1rem;
   z-index: 5;
-  background: var(--gold);
-  color: var(--bg);
+  background: var(--sun);
+  color: var(--ink);
+  border: 3px solid var(--ink);
   padding: 12px;
+  font-weight: 800;
 }
 .skip-game:focus {
   top: 1rem;
@@ -99,15 +112,16 @@ a {
 .game {
   min-height: 100vh;
   background:
-    radial-gradient(ellipse at top right, #1a2140 0, transparent 55%), var(--bg);
+    radial-gradient(circle, #19141014 1.2px, transparent 1.3px) 0 0 / 16px 16px,
+    linear-gradient(175deg, #fff6dc 0%, #ffeec0 58%, #fff6dc 100%);
 }
 .shell {
   width: min(1120px, calc(100% - 80px));
   margin-inline: auto;
 }
 .top {
-  border-bottom: 1px solid #33394f;
-  background: #14182b;
+  border-bottom: 3px solid var(--ink);
+  background: var(--surface);
 }
 .top-inner {
   display: flex;
@@ -125,11 +139,13 @@ a {
   padding: 0;
   font-family: var(--px);
   font-size: 15px;
+  font-weight: 800;
+  text-transform: uppercase;
   line-height: 1.35;
 }
 .wordmark small {
   display: block;
-  color: var(--gold);
+  color: var(--red);
   letter-spacing: 0.28em;
   font: bold 9px/1.4 var(--mono);
   margin-top: 2px;
@@ -139,9 +155,10 @@ a {
   place-items: center;
   width: 36px;
   height: 34px;
-  background: #edab6c;
-  box-shadow: 3px 3px 0 #965b4e;
-  color: #242038;
+  background: var(--sun);
+  border: 3px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+  color: var(--ink);
 }
 .brandtile svg {
   width: 24px;
@@ -169,30 +186,42 @@ a {
 }
 .top nav button[aria-current],
 .top nav button:hover {
-  background: #252c48;
-  color: var(--text);
+  background: var(--sun);
+  color: var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
 }
 .audio {
   padding: 8px;
-  border: 1px solid var(--edge);
+  border: 2px solid var(--ink);
   width: 36px;
   height: 36px;
-  color: var(--gold);
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: 2px 2px 0 var(--ink);
 }
 .audio[aria-pressed='true'] {
-  background: #343047;
+  background: var(--sun);
+}
+.lang-select select {
+  border: 2px solid var(--ink);
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 800;
+  font-size: 13px;
+  padding: 7px 8px;
+  box-shadow: 2px 2px 0 var(--ink);
 }
 .home {
   padding-top: 28px;
 }
 .landscape {
-  background: #171d48;
-  border: 2px solid #56567b;
+  background: #bfe0ff;
+  border: 3px solid var(--ink);
   position: relative;
   isolation: isolate;
   height: clamp(290px, 29vw, 369px);
   overflow: hidden;
-  box-shadow: 4px 4px 0 #080c1b;
+  box-shadow: 6px 6px 0 var(--ink);
 }
 .scene,
 .vignette {
@@ -207,16 +236,15 @@ a {
   width: 82%;
   object-fit: cover;
   object-position: 50% 18%;
-  image-rendering: pixelated;
 }
 .vignette {
   z-index: -1;
   background: linear-gradient(
     90deg,
-    #151a37 0%,
-    #151a37 17%,
-    rgba(17, 22, 48, 0.92) 24%,
-    rgba(14, 19, 47, 0.58) 39%,
+    #fff6dc 0%,
+    #fff6dc 22%,
+    rgba(255, 246, 220, 0.92) 30%,
+    rgba(255, 246, 220, 0.55) 42%,
     transparent 67%
   );
 }
@@ -225,7 +253,7 @@ a {
   inset: 0;
   content: '';
   pointer-events: none;
-  background: repeating-linear-gradient(transparent 0 3px, #090c1a14 3px 4px);
+  background: radial-gradient(circle, #19141014 1px, transparent 1.2px) 0 0 / 12px 12px;
 }
 .hud,
 .coords,
@@ -252,25 +280,27 @@ a {
   top: 18px;
   right: 18px;
   padding: 6px 10px;
-  background: #11172be3;
-  border: 1px solid #797a9a;
-  color: #ede9d8;
+  background: var(--surface);
+  border: 2px solid var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
+  color: var(--ink);
 }
 .lamp {
-  width: 6px;
-  height: 6px;
-  background: var(--aqua);
-  box-shadow: 0 0 6px #90e1c7;
+  width: 8px;
+  height: 8px;
+  background: var(--red);
+  border: 1px solid var(--ink);
 }
 .coords {
   right: 18px;
   bottom: 14px;
-  background: #16182abf;
-  color: #f5d8a9;
+  background: var(--sun);
+  color: var(--ink);
+  border: 2px solid var(--ink);
   padding: 3px 6px;
 }
 .coords span {
-  color: var(--gold);
+  color: var(--red);
 }
 .land-copy {
   height: 100%;
@@ -285,32 +315,36 @@ a {
   display: flex;
   align-items: center;
   gap: 9px;
-  color: var(--gold);
-  font-weight: 750;
+  color: var(--red);
+  font-weight: 800;
   font-size: 11px;
   letter-spacing: 0.13em;
 }
 .world i {
   width: 23px;
   height: 3px;
-  background: var(--gold);
+  background: var(--red);
 }
 .land-copy h1 {
-  font: 400 clamp(35px, 4.25vw, 62px) / 1.22 var(--px);
-  letter-spacing: -0.055em;
+  font: 800 clamp(35px, 4.25vw, 62px) / 1.05 var(--px);
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
   margin: 13px 0 13px;
-  color: #fff5e0;
-  text-shadow: 4px 4px 0 #16182f;
+  color: var(--ink);
 }
 .land-copy h1 em {
   font-style: normal;
-  color: var(--gold);
+  color: var(--ink);
+  background: var(--sun);
+  box-shadow: 4px 4px 0 var(--ink);
+  padding: 0 8px;
 }
 .land-copy p {
-  color: #f2ecdf;
+  color: var(--ink);
   max-width: 345px;
   font-size: 16px;
   line-height: 1.55;
+  font-weight: 600;
 }
 .roles-section {
   margin: 31px 0 34px;
@@ -334,14 +368,15 @@ a {
 }
 .roles-heading h2,
 .journey-title h1 {
-  font: 400 clamp(17px, 2.1vw, 26px) / 1.5 var(--px);
-  letter-spacing: -0.055em;
+  font: 800 clamp(17px, 2.1vw, 26px) / 1.2 var(--px);
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
 }
 .roles-heading h2 {
   margin-top: 5px;
 }
 .role-count {
-  color: #abb4cf;
+  color: var(--sub);
   font-size: 12px;
   display: flex;
   align-items: center;
@@ -349,8 +384,8 @@ a {
 }
 .role-count i {
   width: 33px;
-  height: 2px;
-  background: #57607b;
+  height: 3px;
+  background: var(--red);
 }
 .role-grid,
 .cols,
@@ -362,11 +397,11 @@ a {
   gap: 16px;
 }
 .role-card {
-  --accent: var(--gold);
-  background: linear-gradient(110deg, #332a38, #252438);
-  border: 1px solid #765749;
-  border-top: 3px solid #d19061;
-  box-shadow: 3px 3px 0 #0a0d19;
+  --accent: var(--red);
+  background: var(--surface);
+  border: 3px solid var(--ink);
+  border-top: 8px solid var(--sun);
+  box-shadow: 5px 5px 0 var(--ink);
   color: var(--text);
   display: flex;
   align-items: center;
@@ -375,15 +410,14 @@ a {
   padding: 23px;
 }
 .role-card.donor {
-  --accent: var(--aqua);
-  border-color: #456b72;
-  border-top-color: #82bcb8;
-  background: linear-gradient(110deg, #21343c, #202b3d);
+  --accent: var(--sky);
+  border-top-color: var(--sky);
 }
 .role-card:hover,
 .role-card:focus-visible {
-  border-color: var(--accent);
-  transform: translateY(-2px);
+  border-color: var(--ink);
+  transform: translate(-2px, -2px);
+  box-shadow: 7px 7px 0 var(--ink);
 }
 .portrait {
   position: relative;
@@ -393,20 +427,19 @@ a {
   flex-shrink: 0;
   width: 86px;
   height: 95px;
-  border: 2px solid #a77761;
-  background: repeating-linear-gradient(0deg, #604957 0 3px, #594452 3px 6px);
-  box-shadow: 2px 2px 0 #0b1225;
+  border: 3px solid var(--ink);
+  background: var(--sun);
+  box-shadow: 3px 3px 0 var(--ink);
   overflow: hidden;
 }
 .portrait.donor {
-  border-color: #739c9d;
-  background: repeating-linear-gradient(0deg, #3c626f 0 3px, #375b69 3px 6px);
+  border-color: var(--ink);
+  background: #bfe0ff;
 }
 .portrait img {
-  width: 80px;
-  height: 88px;
-  image-rendering: pixelated;
-  object-fit: contain;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
   transform-origin: bottom;
 }
 .role-card:hover .portrait img {
@@ -420,17 +453,18 @@ a {
 .role-text small {
   font-size: 10px;
   color: var(--accent);
-  font-weight: 750;
+  font-weight: 800;
   letter-spacing: 0.15em;
 }
 .role-text strong {
-  font: 400 clamp(13px, 1.5vw, 18px) / 1.5 var(--px);
-  letter-spacing: -0.06em;
+  font: 800 clamp(13px, 1.5vw, 18px) / 1.3 var(--px);
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
   margin: 4px 0 5px;
 }
 .role-text > span {
   font-size: 14px;
-  color: #d6d3dc;
+  color: var(--sub);
   max-width: 39ch;
 }
 .role-text b {
@@ -442,14 +476,14 @@ a {
   margin-top: 11px;
 }
 .bottom {
-  border-top: 1px solid #34394f;
+  border-top: 3px solid var(--ink);
   padding: 21px 0 27px;
   font-size: 11px;
   line-height: 1.6;
-  color: #a8b0c6;
+  color: var(--sub);
 }
 .bottom span:first-child {
-  color: #c7c4d1;
+  color: var(--ink);
   letter-spacing: 0.1em;
   font-weight: bold;
 }
@@ -464,39 +498,41 @@ a {
 }
 .switcher {
   display: flex;
-  border: 1px solid var(--edge);
+  border: 3px solid var(--ink);
   padding: 3px;
-  background: #141a2d;
+  background: var(--surface);
+  box-shadow: 3px 3px 0 var(--ink);
 }
 .switcher button {
   background: transparent;
   color: var(--sub);
   font-size: 13px;
-  font-weight: 750;
+  font-weight: 800;
   padding: 8px 12px;
 }
 .switcher .selected {
-  background: #564038;
-  color: #ffe1ac;
+  background: var(--sun);
+  color: var(--ink);
 }
 .switcher .selected.donor {
-  background: #2d5159;
-  color: #b8f3e6;
+  background: var(--sky);
+  color: #fff;
 }
 .journey-title {
   display: flex;
   align-items: center;
   gap: 20px;
-  background: linear-gradient(95deg, #29293e, #1d223c);
-  border-left: 4px solid var(--gold);
+  background: var(--surface);
+  border: 3px solid var(--ink);
+  border-left: 10px solid var(--sun);
+  box-shadow: 5px 5px 0 var(--ink);
   padding: 20px 24px;
 }
 .journey-title.donor {
-  border-color: var(--aqua);
-  background: linear-gradient(95deg, #22353c, #20253e);
+  border-left-color: var(--sky);
 }
 .journey-title.donor .micro {
-  color: var(--aqua);
+  color: var(--sky);
 }
 .journey-title .portrait {
   width: 60px;
@@ -526,28 +562,31 @@ a {
   display: flex;
   align-items: center;
   gap: 7px;
-  color: #aeb5cb;
-  font: 600 12px/1.4 var(--mono);
+  color: var(--sub);
+  font: 700 12px/1.4 var(--mono);
 }
 .steps li + li:before {
   content: '';
   width: 22px;
-  height: 1px;
-  background: var(--edge);
+  height: 2px;
+  background: var(--ink);
   margin: 0 3px;
 }
 .steps li span {
-  border: 1px solid #5a647e;
+  border: 2px solid var(--ink);
+  background: var(--surface);
   padding: 3px 6px;
 }
 .steps .current {
-  color: var(--gold);
+  color: var(--red);
 }
 .steps .current span {
-  border-color: var(--gold);
+  border-color: var(--red);
+  background: var(--sun);
+  color: var(--ink);
 }
 .steps .done {
-  color: var(--aqua);
+  color: var(--sky);
 }
 .section-top {
   margin: 20px 0 12px;
@@ -559,7 +598,8 @@ a {
 .mode {
   font-size: 10px;
   letter-spacing: 0.06em;
-  color: var(--aqua);
+  color: var(--red);
+  font-weight: 800;
   text-align: right;
 }
 .cols {
@@ -568,15 +608,16 @@ a {
 }
 .pane {
   background: var(--surface);
-  border: 1px solid var(--edge);
-  box-shadow: 3px 3px 0 #0c1020;
+  border: 3px solid var(--ink);
+  box-shadow: 5px 5px 0 var(--ink);
   padding: clamp(18px, 2.6vw, 30px);
   min-width: 0;
 }
 .pane h2 {
   font-size: 23px;
   line-height: 1.25;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.02em;
+  font-weight: 800;
   margin: 5px 0;
 }
 .pane.form {
@@ -610,14 +651,14 @@ fieldset legend {
 .field select {
   width: 100%;
   min-width: 0;
-  border: 1px solid #64708b;
+  border: 2px solid var(--ink);
   border-radius: 0;
-  background: #12182b;
+  background: #fff;
   color: var(--text);
   padding: 10px 12px;
 }
 .field input::placeholder {
-  color: #929db8;
+  color: #8a7f6a;
 }
 .field.number {
   max-width: 175px;
@@ -637,23 +678,31 @@ fieldset legend {
 }
 .primary {
   padding: 10px 17px;
-  background: var(--gold);
-  color: #231f30;
-  box-shadow: 3px 3px 0 #8c6155;
+  background: var(--sun);
+  color: var(--ink);
+  border: 3px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
 }
 .primary.aqua {
-  background: var(--aqua);
-  box-shadow: 3px 3px 0 #527d81;
+  background: var(--sky);
+  color: #fff;
+  box-shadow: 3px 3px 0 var(--ink);
 }
 .secondary {
-  background: #252d47;
-  color: var(--text);
+  background: #fff;
+  color: var(--ink);
   padding: 8px 14px;
-  border: 1px solid #62708a;
+  border: 2px solid var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
 }
 .primary:hover,
 .secondary:hover {
-  filter: brightness(1.12);
+  filter: brightness(1.05);
+}
+.primary:active,
+.secondary:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--ink);
 }
 .plain {
   background: none;
@@ -665,17 +714,19 @@ fieldset legend {
 .notice {
   padding: 10px 14px;
   margin: 12px 0;
-  border-left: 3px solid var(--aqua);
-  background: #1e3740;
-  color: #d6efe5;
+  border: 2px solid var(--ink);
+  border-left: 8px solid var(--sky);
+  background: #e3f0ff;
+  color: var(--ink);
+  font-weight: 600;
 }
 .notice.err {
-  background: #432e39;
-  border-color: #f6a57d;
-  color: #ffe0ce;
+  background: #fbe3dc;
+  border-left-color: var(--red);
+  color: #7a1f16;
 }
 .confirm {
-  border-top: 1px solid var(--edge);
+  border-top: 2px solid var(--ink);
   padding-top: 10px;
 }
 .confirm p {
@@ -695,7 +746,7 @@ fieldset legend {
 .bill-entry {
   display: grid;
   gap: 8px;
-  border-bottom: 1px solid var(--edge);
+  border-bottom: 2px dashed var(--ink);
   padding-bottom: 14px;
 }
 .bill-details {
@@ -722,7 +773,9 @@ fieldset legend {
   cursor: pointer;
 }
 .bill-private input {
-  accent-color: var(--aqua);
+  accent-color: var(--red);
+  width: 18px;
+  height: 18px;
 }
 .bill-row {
   display: flex;
@@ -759,22 +812,22 @@ fieldset legend {
   white-space: nowrap;
 }
 .track {
-  height: 10px;
+  height: 12px;
   margin-top: 7px;
-  background: #11172b;
-  border: 1px solid #454e69;
+  background: #fff;
+  border: 2px solid var(--ink);
 }
 .track i {
   display: block;
   height: 100%;
-  background: var(--gold);
+  background: var(--sun);
 }
 .t1 i {
-  background: var(--aqua);
+  background: var(--sky);
 }
 .winner,
 .success h2 {
-  color: var(--gold) !important;
+  color: var(--red) !important;
 }
 .pane.pick {
   margin-bottom: 16px;
@@ -790,11 +843,14 @@ fieldset legend {
   text-align: left;
   padding: 11px 14px;
   color: var(--text);
-  background: #171d31;
-  border: 1px solid var(--edge);
+  background: #fff;
+  border: 2px solid var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
 }
 .route.active {
-  border-color: var(--aqua);
+  border-color: var(--ink);
+  background: #e3f0ff;
+  box-shadow: 3px 3px 0 var(--ink);
 }
 .route strong,
 .route small {
@@ -805,7 +861,7 @@ fieldset legend {
   color: var(--sub);
 }
 .route svg {
-  color: var(--aqua);
+  color: var(--sky);
 }
 fieldset {
   border: 0;
@@ -824,17 +880,22 @@ fieldset legend {
   align-items: center;
   gap: 7px;
   padding: 10px;
-  border: 1px solid var(--edge);
+  border: 2px solid var(--ink);
+  background: #fff;
   color: var(--sub);
   overflow-wrap: anywhere;
 }
 .options .picked {
-  border-color: var(--aqua);
+  border-color: var(--ink);
+  background: #e3f0ff;
+  box-shadow: 2px 2px 0 var(--ink);
   color: var(--text);
 }
 .options input {
-  accent-color: var(--aqua);
+  accent-color: var(--red);
   margin: 0;
+  width: 18px;
+  height: 18px;
 }
 .chain-links {
   justify-content: start;
@@ -914,13 +975,18 @@ fieldset legend {
     gap: 1px;
   }
   .top nav button {
-    gap: 4px;
-    font-size: 12px;
+    gap: 0;
+    font-size: 0;
     padding: 8px;
   }
   .top nav button svg {
-    width: 13px;
-    height: 13px;
+    width: 16px;
+    height: 16px;
+  }
+  .lang-select select {
+    font-size: 12px;
+    padding: 5px 4px;
+    max-width: 96px;
   }
   .audio {
     width: 31px;
@@ -941,11 +1007,11 @@ fieldset legend {
     background:
       linear-gradient(
         90deg,
-        #0c102bd9,
-        rgba(13, 18, 41, 0.65) 44%,
-        rgba(12, 17, 43, 0.09)
+        rgba(255, 246, 220, 0.95),
+        rgba(255, 246, 220, 0.65) 44%,
+        rgba(255, 246, 220, 0.09)
       ),
-      linear-gradient(0deg, #0e15356b, transparent 35%);
+      linear-gradient(0deg, rgba(255, 246, 220, 0.55), transparent 35%);
   }
   .land-copy {
     padding: 25px 20px 14px;
@@ -1054,9 +1120,6 @@ fieldset legend {
   }
 }
 @media (max-width: 370px) {
-  .top nav button svg {
-    display: none;
-  }
   .role-card {
     gap: 12px;
     padding: 13px;

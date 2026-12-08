@@ -21,6 +21,13 @@ import {
 import { MAX_TESTNET_BILLS, privateBill, recordPayment } from './game/bills';
 import { change, load, watch } from './game/store';
 import { Home, RoleBar, Score, Steps, Title, Top } from './game/design';
+import {
+  LOCALES,
+  applyLangToDocument,
+  getLang,
+  setLang,
+  t,
+} from './game/i18n';
 import './style.css';
 const Archive = lazy(() => import('./Archive'));
 const net = () => import('./game/network');
@@ -29,9 +36,9 @@ const hasListVerifier = Object.keys(
 ).length > 0;
 function publicationLimit(circle) {
   if (circle.needs.length > MAX_TESTNET_BILLS)
-    return `O contrato aceita até ${MAX_TESTNET_BILLS} contas por rodada na testnet. Esta lista pode receber votos neste aparelho.`;
+    return t('limitBills', { max: MAX_TESTNET_BILLS });
   if (circle.contractVersion === 2 && !hasListVerifier)
-    return 'Esta versão permite votar nesta lista no aparelho. A publicação de listas desse tamanho aguarda o verificador na testnet.';
+    return t('limitVerifier');
   return '';
 }
 const explorer = 'https://stellar.expert/explorer/testnet';
@@ -50,8 +57,7 @@ const byHash = () =>
       : 'home');
 function txt(form, key) {
   const s = String(new FormData(form).get(key) || '').trim();
-  if (!s || s.length > 64)
-    throw Error('Preencha todos os campos com até 64 caracteres.');
+  if (!s || s.length > 64) throw Error(t('fillFields'));
   return s;
 }
 function Field({ label, name, placeholder, max = 64 }) {
@@ -71,17 +77,18 @@ function Field({ label, name, placeholder, max = 64 }) {
 function Profile({ role, onSubmit, busy }) {
   return (
     <form className="pane form" onSubmit={onSubmit}>
-      <div className="micro">FICHA DE PERSONAGEM</div>
-      <h2>Cadastre seu personagem</h2>
-      <p>Escolha o apelido que vai aparecer neste aparelho.</p>
+      <div className="micro">{t('profileKicker')}</div>
+      <h2>{t('profileTitle')}</h2>
+      <p>{t('profileText')}</p>
       <Field
-        label="Seu apelido"
+        label={t('aliasLabel')}
         name="alias"
-        placeholder={role === 'owner' ? 'Ex. Lia' : 'Ex. Nico'}
+        placeholder={role === 'owner' ? t('aliasOwnerPh') : t('aliasDonorPh')}
         max={30}
       />
       <button disabled={busy} className="primary">
-        Cadastrar {role === 'owner' ? 'beneficiário' : 'doador'} <ArrowRight />
+        {role === 'owner' ? t('registerOwner') : t('registerDonor')}{' '}
+        <ArrowRight />
       </button>
     </form>
   );
@@ -108,68 +115,70 @@ function CircleForm({ onSubmit, busy }) {
   }
   return (
     <form className="pane form" onSubmit={onSubmit} ref={form}>
-      <div className="micro">NOVA MISSÃO</div>
-      <h2>Monte seu círculo</h2>
-      <p>Liste as contas que precisam de apoio. Cada doador poderá votar em uma delas.</p>
+      <div className="micro">{t('circleKicker')}</div>
+      <h2>{t('circleTitle')}</h2>
+      <p>{t('circleText')}</p>
       <Field
-        label="Nome do círculo"
+        label={t('circleName')}
         name="circle"
-        placeholder="Ex. Círculo da Lia"
+        placeholder={t('circleNamePh')}
       />
       <fieldset className="bill-fields" disabled={busy}>
-        <legend>Contas da rodada</legend>
-        <p className="fine">No convite, os doadores veem os nomes das contas. O valor e o vencimento ficam no painel do beneficiário neste aparelho.</p>
+        <legend>{t('billsLegend')}</legend>
+        <p className="fine">{t('billsFine')}</p>
         {fields.map((id, index) => (
           <div className="bill-entry" key={id}>
             <div className="bill-row">
               <label className="field">
-                Conta {index + 1}
+                {t('billLabel', { n: index + 1 })}
                 <input
                   id={'bill-' + id}
                   name="bill"
                   maxLength={64}
                   required
                   autoComplete="off"
-                  placeholder={['Ex. Conta de luz', 'Ex. Transporte', 'Ex. Aluguel'][index]}
+                  placeholder={[t('billPh0'), t('billPh1'), t('billPh2')][index]}
                 />
               </label>
               {fields.length > 1 && (
                 <button
                   type="button"
                   className="plain"
-                  aria-label={'Remover conta ' + (index + 1)}
+                  aria-label={t('removeBillAria', { n: index + 1 })}
                   onClick={() => remove(id, index)}
                 >
-                  Remover
+                  {t('removeBill')}
                 </button>
               )}
             </div>
             <div className="bill-details">
               <label className="field">
-                Valor em R$ (opcional)
+                {t('amountLabel')}
                 <input
                   name="billAmount"
                   inputMode="decimal"
                   autoComplete="off"
-                  aria-label={'Valor da conta ' + (index + 1) + ' em reais'}
+                  aria-label={t('amountAria', { n: index + 1 })}
                   placeholder="0,00"
                 />
               </label>
               <label className="field">
-                Vencimento (opcional)
+                {t('dueLabel')}
                 <input
                   name="billDue"
                   type="date"
-                  aria-label={'Vencimento da conta ' + (index + 1)}
+                  aria-label={t('dueAria', { n: index + 1 })}
                 />
               </label>
             </div>
           </div>
         ))}
-        <button type="button" className="secondary" onClick={add}>Adicionar conta</button>
+        <button type="button" className="secondary" onClick={add}>
+          {t('addBill')}
+        </button>
       </fieldset>
       <button className="primary" disabled={busy}>
-        Abrir votação <Flag />
+        {t('openVote')} <Flag />
       </button>
     </form>
   );
@@ -184,8 +193,8 @@ function Route({ c, selected, onSelect, busy }) {
       <span>
         <strong>{c.name}</strong>
         <small>
-          {c.network === 'testnet' ? 'Stellar Testnet' : 'Neste aparelho'} ·{' '}
-          {c.open ? 'Votação aberta' : 'Encerrada'}
+          {c.network === 'testnet' ? t('routeTestnet') : t('routeLocal')} ·{' '}
+          {c.open ? t('routeOpen') : t('routeClosed')}
         </small>
       </span>
       {selected ? <Check /> : <ArrowRight />}
@@ -202,15 +211,12 @@ function Pledge({ seat, busy, submit }) {
       }}
     >
       <div className="micro">
-        <Coins /> BOLSA DO DOADOR
+        <Coins /> {t('pledgeKicker')}
       </div>
-      <h2>Registre seu apoio</h2>
-      <p>
-        Sua bolsa tem {seat.allowance} créditos de jogo. Reserve quanto quer
-        disponibilizar para esta rodada.
-      </p>
+      <h2>{t('pledgeTitle')}</h2>
+      <p>{t('pledgeText', { allowance: seat.allowance })}</p>
       <label className="field number">
-        Créditos de apoio
+        {t('pledgeLabel')}
         <input
           type="number"
           name="pledge"
@@ -222,7 +228,7 @@ function Pledge({ seat, busy, submit }) {
         />
       </label>
       <button className="primary aqua" disabled={busy}>
-        Reservar créditos <ArrowRight />
+        {t('reserveBtn')} <ArrowRight />
       </button>
     </form>
   );
@@ -239,15 +245,12 @@ function VoteForm({ circle, pledge, busy, submit, revise }) {
       }}
     >
       <div className="micro">
-        <Coins /> CRÉDITOS DE APOIO
+        <Coins /> {t('voteKicker')}
       </div>
-      <h2>Qual conta priorizar?</h2>
-      <p>
-        Você reservou {pledge} créditos fictícios e tem um voto nesta rodada.
-        Escolha o peso do seu apoio.
-      </p>
+      <h2>{t('voteTitle')}</h2>
+      <p>{t('voteText', { pledge })}</p>
       <fieldset disabled={busy}>
-        <legend>Contas da rodada</legend>
+        <legend>{t('voteLegend')}</legend>
         <div className="options">
           {circle.needs.map((n, i) => (
             <label className={choice === i ? 'picked' : ''} key={i}>
@@ -263,7 +266,7 @@ function VoteForm({ circle, pledge, busy, submit, revise }) {
         </div>
       </fieldset>
       <label className="field number">
-        Créditos no voto{' '}
+        {t('weightLabel')}{' '}
         <input
           type="number"
           min="1"
@@ -275,17 +278,18 @@ function VoteForm({ circle, pledge, busy, submit, revise }) {
         />
       </label>
       <button className="primary aqua" disabled={busy}>
-        Confirmar voto <ArrowRight />
+        {t('confirmVote')} <ArrowRight />
       </button>
       <button type="button" className="plain" onClick={revise} disabled={busy}>
-        Alterar reserva
+        {t('changeReserve')}
       </button>
     </form>
   );
 }
 function App() {
   const [data, setData] = useState(load),
-    [screen, setScreen] = useState(byHash);
+    [screen, setScreen] = useState(byHash),
+    [lang, setLangState] = useState(getLang);
   const [target, setTarget] = useState(''),
     [busy, setBusy] = useState(''),
     [msg, setMsg] = useState(null),
@@ -328,15 +332,15 @@ function App() {
       [440, 660].forEach((f, i) => {
         const osc = ctx.createOscillator(),
           g = ctx.createGain(),
-          t = ctx.currentTime + i * 0.08;
+          t0 = ctx.currentTime + i * 0.08;
         osc.type = 'square';
         osc.frequency.value = f;
-        g.gain.setValueAtTime(0.022, t);
-        g.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
+        g.gain.setValueAtTime(0.022, t0);
+        g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.11);
         osc.connect(g);
         g.connect(ctx.destination);
-        osc.start(t);
-        osc.stop(t + 0.12);
+        osc.start(t0);
+        osc.stop(t0 + 0.12);
       });
     } catch {}
   }
@@ -370,7 +374,7 @@ function App() {
           /^[A-ZÀ-Ú][^\n]{0,170}[.!…]$/.test(text) &&
           !text.match(/fetch|network|request|xhr/i)
             ? text
-            : 'Não foi possível concluir. Confira a conexão e tente novamente.',
+            : t('genericError'),
       });
     } finally {
       lock.current = false;
@@ -380,7 +384,7 @@ function App() {
   const note = (text) => setMsg({ text });
   function check(c, old) {
     if (!c || c.cycle !== old.cycle || c.root !== old.root)
-      throw Error('O círculo mudou. Atualize a página.');
+      throw Error(t('circleChanged'));
     return c;
   }
   async function patch(k, old, edit) {
@@ -388,7 +392,7 @@ function App() {
   }
   async function acceptInvite() {
     const hash = location.hash;
-    await run('Conferindo convite na Stellar…', async () => {
+    await run(t('checkingInvite'), async () => {
       const c = await readInvite(hash);
       const current = await (await net()).readRound(c);
       await write((s) => ({
@@ -403,10 +407,16 @@ function App() {
       setTarget('incoming');
       setScreen('donor');
       history.replaceState(null, '', '#doador');
-      note('Convite validado. Seu círculo está disponível.');
+      note(t('inviteOk'));
     });
   }
   useEffect(() => watch(setData), []);
+  useEffect(() => {
+    applyLangToDocument();
+    const onLang = (e) => setLangState(e.detail || getLang());
+    window.addEventListener('lifeline:lang', onLang);
+    return () => window.removeEventListener('lifeline:lang', onLang);
+  }, []);
   useEffect(() => {
     function sync() {
       if (location.hash.startsWith('#entrada=')) {
@@ -442,17 +452,17 @@ function App() {
   function register(e) {
     e.preventDefault();
     const form = e.currentTarget;
-    run('Salvando personagem…', async () => {
+    run(t('savingProfile'), async () => {
       const alias = txt(form, 'alias');
       await write((s) => ({ ...s, [screen]: alias }));
       chime();
-      note('Personagem cadastrado.');
+      note(t('profileSaved'));
     });
   }
   function make(e) {
     e.preventDefault();
     const form = e.currentTarget;
-    run('Preparando as credenciais…', async () => {
+    run(t('preparingCreds'), async () => {
       const fields = new FormData(form);
       const needs = fields.getAll('bill');
       const amounts = fields.getAll('billAmount');
@@ -461,20 +471,20 @@ function App() {
       const next = await createCircle({ name: txt(form, 'circle'), needs });
       next.privateBills = privateBills;
       await write((s) => {
-        if (s.own?.open) throw Error('Já existe uma rodada aberta.');
+        if (s.own?.open) throw Error(t('roundOpen'));
         return { ...s, own: next };
       });
       setNewCircle(false);
       setTarget('own');
       chime();
-      note('Votação aberta. A visão do doador já pode entrar no círculo.');
+      note(t('voteOpen'));
     });
   }
   function example() {
-    run('Abrindo o círculo de treino…', async () => {
+    run(t('openingTraining'), async () => {
       const c = await createCircle({
-        name: 'Círculo do Farol',
-        needs: ['Conta de luz', 'Transporte', 'Aluguel', 'Mercado'],
+        name: t('trainingName'),
+        needs: t('trainingBills'),
         demo: true,
       });
       await write((s) => ({ ...s, example: s.example || c }));
@@ -482,53 +492,49 @@ function App() {
     });
   }
   function live() {
-    run('Conectando à Stellar Testnet…', async () => {
+    run(t('connecting'), async () => {
       const limit = publicationLimit(circle);
       if (limit) throw Error(limit);
       await patch('own', circle, (c) => {
         if (c.spent.length || !c.open)
-          throw Error('A publicação exige uma rodada aberta e sem votos.');
+          throw Error(t('publishNeedsOpen'));
         return { network: 'publishing' };
       });
       const result = await (await net()).publish(circle, setBusy);
       await patch('own', circle, () => result);
       chime();
-      note('Círculo publicado. Cada convite dá direito a um voto.');
+      note(t('published'));
     });
   }
   function refresh() {
-    run('Atualizando o placar…', async () => {
+    run(t('updatingScore'), async () => {
       const current = await (await net()).readRound(circle);
       await patch(selected, circle, () => current);
-      note('Placar atualizado.');
+      note(t('scoreUpdated'));
     });
   }
   function reserve(amount) {
-    run('Atualizando sua reserva…', async () => {
+    run(t('updatingReserve'), async () => {
       if (!Number.isInteger(amount) || amount < 0 || amount > seat.allowance)
-        throw Error('Use até 100 créditos inteiros.');
+        throw Error(t('useUpTo100'));
       await patch(selected, circle, (c) => {
         if (!c.open || c.spent.includes(seatTag))
-          throw Error('Esta credencial já encerrou sua participação.');
+          throw Error(t('credentialDone'));
         return { pledges: { ...c.pledges, [seatTag]: amount } };
       });
-      note(
-        amount
-          ? 'Apoio reservado. Escolha a despesa que deve receber prioridade.'
-          : 'Escolha o novo valor da reserva.',
-      );
+      note(amount ? t('reserveOk') : t('reserveZero'));
     });
   }
   function vote(choice, weight) {
-    run('Gerando a prova no seu aparelho…', async () => {
+    run(t('proving'), async () => {
       const latest = check(load()[selected], circle);
       if (latest.network === 'publishing')
-        throw Error('Aguarde a publicação do círculo.');
+        throw Error(t('waitPublish'));
       const tag = nullifier(latest, seat);
       if (!latest.open || latest.spent.includes(tag))
-        throw Error('Rodada encerrada ou credencial já usada.');
+        throw Error(t('roundClosedOrUsed'));
       if (!latest.pledges?.[tag] || weight > latest.pledges[tag])
-        throw Error('O voto excede os créditos reservados.');
+        throw Error(t('voteExceeds'));
       const ballot = await prove(latest, seat, choice, weight);
       let hash = null,
         current = null;
@@ -543,7 +549,7 @@ function App() {
           !hash &&
           (!c.open || c.network !== 'local' || c.spent.includes(tag))
         )
-          throw Error('O estado da votação mudou. Confira o placar.');
+          throw Error(t('stateChanged'));
         const tally = [...c.tally];
         if (!c.spent.includes(tag)) tally[choice] += weight;
         return {
@@ -552,20 +558,16 @@ function App() {
         };
       });
       chime();
-      note(
-        hash
-          ? 'Voto confirmado na Stellar Testnet.'
-          : 'A prova foi verificada neste aparelho.',
-      );
+      note(hash ? t('voteConfirmed') : t('proofLocal'));
     });
   }
   function setPaid(index, paid) {
-    run('Salvando plano de prioridades…', async () => {
+    run(t('savingPlan'), async () => {
       await patch('own', circle, (c) => ({ privateBills: recordPayment(c, index, paid) }));
     });
   }
   function finish() {
-    run('Encerrando a rodada…', async () => {
+    run(t('closingRound'), async () => {
       const current =
         circle.network === 'testnet'
           ? await (await net()).close(circle, setBusy)
@@ -573,7 +575,7 @@ function App() {
       await patch('own', circle, () => current);
       setConfirm(false);
       chime();
-      note('Rodada encerrada. O resultado está no placar.');
+      note(t('roundClosed'));
     });
   }
   async function share() {
@@ -581,9 +583,9 @@ function App() {
     setInvite(value);
     try {
       await navigator.clipboard.writeText(value);
-      note('Convite copiado. Envie apenas ao titular da vaga.');
+      note(t('inviteCopied'));
     } catch {
-      note('Selecione e copie o link abaixo.');
+      note(t('inviteSelect'));
     }
   }
   const feedback = (
@@ -598,13 +600,15 @@ function App() {
   return (
     <div className="game">
       <a className="skip-game" href="#main">
-        Ir ao conteúdo
+        {t('skipContent')}
       </a>
       <Top
         screen={screen}
         go={go}
         busy={blocked}
         sound={data.sound}
+        lang={lang}
+        onLang={(code) => setLang(code)}
         toggle={() => {
           chime(!data.sound);
           write((s) => ({ ...s, sound: !s.sound }));
@@ -613,7 +617,7 @@ function App() {
       {screen === 'home' ? (
         <Home go={go} state={data} />
       ) : screen === 'archive' ? (
-        <Suspense fallback={<p className="shell">Carregando arquivo…</p>}>
+        <Suspense fallback={<p className="shell">{t('loadingArchive')}</p>}>
           <Archive />
         </Suspense>
       ) : (
@@ -621,27 +625,19 @@ function App() {
           <RoleBar role={screen} go={go} busy={blocked} />
           <Title
             role={screen}
-            title={owner ? 'Meu círculo' : 'Estação de apoio'}
+            title={owner ? t('myCircle') : t('supportStation')}
             subtitle={
               owner
                 ? data.owner
-                  ? 'Olá, ' +
-                    data.owner +
-                    '. Gerencie as despesas e acompanhe o placar.'
-                  : 'Crie um personagem e abra um círculo para receber apoio.'
+                  ? t('ownerHello', { name: data.owner })
+                  : t('ownerIntro')
                 : data.donor
-                  ? 'Olá, ' +
-                    data.donor +
-                    '. Escolha onde aplicar seus créditos.'
-                  : 'Crie um personagem para apoiar uma das despesas do círculo.'
+                  ? t('donorHello', { name: data.donor })
+                  : t('donorIntro')
             }
           />
           <Steps
-            steps={
-              owner
-                ? ['Cadastro', 'Despesas', 'Votação', 'Resultado']
-                : ['Cadastro', 'Apoio', 'Voto', 'Recibo']
-            }
+            steps={owner ? t('stepsOwner') : t('stepsDonor')}
             index={
               !data[screen]
                 ? 0
@@ -661,7 +657,7 @@ function App() {
           {feedback}
           {location.hash.startsWith('#entrada=') && !busy && (
             <button className="secondary" onClick={acceptInvite}>
-              Conferir convite novamente
+              {t('recheckInvite')}
             </button>
           )}
           {!data[screen] ? (
@@ -677,30 +673,26 @@ function App() {
                     {circle.network === 'testnet'
                       ? 'STELLAR TESTNET'
                       : circle.network === 'publishing'
-                        ? 'PUBLICAÇÃO PENDENTE'
-                        : 'NESTE APARELHO'}
+                        ? t('modePublishing')
+                        : t('modeLocal')}
                   </span>
                 </div>
                 <div className="cols">
                   <Score circle={circle} owner onPaid={setPaid} busy={blocked} />
                   <div className="pane form">
                     <div className="micro">
-                      <Share2 /> AÇÕES DO BENEFICIÁRIO
+                      <Share2 /> {t('actionsKicker')}
                     </div>
                     <h2>
-                      {circle.open ? 'Reúna os doadores' : 'Missão concluída'}
+                      {circle.open ? t('gatherDonors') : t('missionDone')}
                     </h2>
                     {circle.open ? (
                       <>
                         {circle.network === 'testnet' ? (
                           <>
-                            <p>
-                              A vaga 1 é deste aparelho. Compartilhe as demais
-                              com até três pessoas. Quem tem o convite pode usar
-                              a vaga.
-                            </p>
+                            <p>{t('seat1Text')}</p>
                             <label className="field">
-                              Vaga do doador
+                              {t('donorSeat')}
                               <select
                                 value={seatIndex}
                                 onChange={(e) => {
@@ -710,7 +702,7 @@ function App() {
                               >
                                 {[1, 2, 3].map((i) => (
                                   <option key={i} value={i}>
-                                    Doador {i + 1}
+                                    {t('donorN', { n: i + 1 })}
                                   </option>
                                 ))}
                               </select>
@@ -720,11 +712,11 @@ function App() {
                               onClick={share}
                               disabled={blocked}
                             >
-                              <Copy /> Copiar convite
+                              <Copy /> {t('copyInvite')}
                             </button>
                             {invite && (
                               <label className="field">
-                                Link privado
+                                {t('privateLink')}
                                 <input
                                   readOnly
                                   value={invite}
@@ -736,8 +728,10 @@ function App() {
                         ) : (
                           <>
                             <p>
-                              Alterne para doador para jogar neste aparelho.
-                              {publicationLimit(circle) || 'Para convidar outros aparelhos, publique na testnet antes do primeiro voto.'}
+                              {t('playAsDonorText', {
+                                hint:
+                                  publicationLimit(circle) || t('publishHint'),
+                              })}
                             </p>
                             {circle.network !== 'publishing' && (
                               <button
@@ -748,7 +742,7 @@ function App() {
                                 }}
                                 disabled={blocked}
                               >
-                                Jogar como doador <ArrowRight />
+                                {t('playAsDonor')} <ArrowRight />
                               </button>
                             )}
                             {circle.spent.length === 0 && !publicationLimit(circle) && (
@@ -758,8 +752,8 @@ function App() {
                                 onClick={live}
                               >
                                 {circle.network === 'publishing'
-                                  ? 'Retomar publicação'
-                                  : 'Publicar na Stellar Testnet'}
+                                  ? t('resumePublish')
+                                  : t('publishBtn')}
                               </button>
                             )}
                           </>
@@ -767,23 +761,20 @@ function App() {
                         {circle.network !== 'publishing' &&
                           (confirm ? (
                             <div className="confirm">
-                              <p>
-                                Encerrar agora? A rodada deixará de receber
-                                votos.
-                              </p>
+                              <p>{t('closeNow')}</p>
                               <button
                                 className="secondary"
                                 disabled={blocked}
                                 onClick={finish}
                               >
-                                Sim, encerrar
+                                {t('yesClose')}
                               </button>{' '}
                               <button
                                 className="plain"
                                 disabled={blocked}
                                 onClick={() => setConfirm(false)}
                               >
-                                Voltar
+                                {t('backBtn')}
                               </button>
                             </div>
                           ) : (
@@ -792,16 +783,13 @@ function App() {
                               className="plain"
                               onClick={() => setConfirm(true)}
                             >
-                              Encerrar votação
+                              {t('closeVote')}
                             </button>
                           ))}
                       </>
                     ) : (
                       <>
-                        <p>
-                          Você pode abrir outro círculo com uma nova lista de contas.
-                          O novo círculo ocupará o lugar deste no seu painel.
-                        </p>
+                        <p>{t('openAnother')}</p>
                         <button
                           className="primary"
                           onClick={() => {
@@ -809,7 +797,7 @@ function App() {
                             setNewCircle(true);
                           }}
                         >
-                          Criar outro círculo <ArrowRight />
+                          {t('createAnother')} <ArrowRight />
                         </button>
                       </>
                     )}
@@ -821,9 +809,9 @@ function App() {
             <>
               <div className="pane form pick">
                 <div className="micro">
-                  <Flag /> CÍRCULOS DISPONÍVEIS
+                  <Flag /> {t('circlesKicker')}
                 </div>
-                <h2>Escolha seu círculo</h2>
+                <h2>{t('chooseCircle')}</h2>
                 <div className="routes">
                   {['incoming', 'own', 'example']
                     .filter((k) => data[k])
@@ -846,47 +834,38 @@ function App() {
                     className="secondary"
                     onClick={example}
                   >
-                    Entrar no círculo de treino <ArrowRight />
+                    {t('enterTraining')} <ArrowRight />
                   </button>
                 )}
                 {!data.incoming && !data.own && (
-                  <p>
-                    Para apoiar outro círculo, abra o convite enviado pelo
-                    beneficiário.
-                  </p>
+                  <p>{t('supportOther')}</p>
                 )}
               </div>
               {circle && (
                 <div className="cols">
                   {circle.network === 'publishing' ? (
                     <div className="pane">
-                      <h2>Publicação em andamento</h2>
-                      <p>
-                        O beneficiário precisa concluir a publicação antes do
-                        voto.
-                      </p>
+                      <h2>{t('publishingTitle')}</h2>
+                      <p>{t('publishingText')}</p>
                     </div>
                   ) : used ? (
                     <div className="pane form success">
                       <div className="micro">
-                        <Sparkles /> MISSÃO CUMPRIDA
+                        <Sparkles /> {t('missionDoneKicker')}
                       </div>
-                      <h2>Voto registrado!</h2>
+                      <h2>{t('voteRecorded')}</h2>
                       <p>
-                        {receipt ? (
-                          <>
-                            Você destinou{' '}
-                            <strong>{receipt.weight} créditos</strong> para{' '}
-                            <strong>{circle.needs[receipt.choice]}</strong>.
-                          </>
-                        ) : (
-                          'Esta credencial já participou da rodada.'
-                        )}
+                        {receipt
+                          ? t('voteDestined', {
+                              weight: receipt.weight,
+                              bill: circle.needs[receipt.choice],
+                            })
+                          : t('credentialUsed')}
                       </p>
                       <div className="fine">
                         {circle.network === 'testnet'
-                          ? 'Confirmado na Stellar Testnet'
-                          : 'Recibo local · prova ZK verificada'}
+                          ? t('confirmedTestnet')
+                          : t('localReceipt')}
                       </div>
                       {receipt?.hash && (
                         <a
@@ -895,7 +874,7 @@ function App() {
                           target="_blank"
                           rel="noreferrer"
                         >
-                          Abrir transação <ExternalLink />
+                          {t('openTx')} <ExternalLink />
                         </a>
                       )}
                     </div>
@@ -912,9 +891,9 @@ function App() {
                     />
                   ) : (
                     <div className="pane">
-                      <div className="micro">FIM DE RODADA</div>
-                      <h2>Votação encerrada</h2>
-                      <p>O placar mostra a decisão final do círculo.</p>
+                      <div className="micro">{t('roundEndKicker')}</div>
+                      <h2>{t('voteClosedTitle')}</h2>
+                      <p>{t('voteClosedText')}</p>
                     </div>
                   )}
                   <Score circle={circle} />
@@ -929,7 +908,7 @@ function App() {
                 onClick={refresh}
                 disabled={blocked}
               >
-                <RefreshCw /> Atualizar placar
+                <RefreshCw /> {t('refreshScore')}
               </button>
               <a
                 className="plain"
@@ -937,7 +916,7 @@ function App() {
                 target="_blank"
                 rel="noreferrer"
               >
-                Contrato na Stellar <ExternalLink size={14} />
+                {t('contractStellar')} <ExternalLink size={14} />
               </a>
             </div>
           )}
@@ -945,7 +924,7 @@ function App() {
       )}
       <footer className="shell bottom">
         <span>✦ &nbsp; LIFELINE STELLAR</span>
-        <span>Créditos fictícios · Sem transferência de dinheiro</span>
+        <span>{t('fictionalNote')}</span>
       </footer>
     </div>
   );
