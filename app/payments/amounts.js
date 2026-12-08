@@ -1,31 +1,32 @@
+import { appError, formatAmount, getLang, t } from './i18n.js';
+
 export const XLM_SCALE = 10000000n;
 
 export function parseXlm(text) {
   const match = /^(\d+)(?:[,.](\d{1,7}))?$/.exec(String(text).trim());
-  if (!match) throw Error('Use um valor em XLM com até sete casas decimais.');
+  if (!match) throw appError('decimals', 'error.decimals');
   const value =
     BigInt(match[1]) * XLM_SCALE + BigInt((match[2] || '').padEnd(7, '0'));
-  if (value <= 0n) throw Error('A contribuição precisa ser maior que zero.');
+  if (value <= 0n) throw appError('positive', 'error.positive');
   return value;
 }
 
-export function formatXlm(stroops) {
-  const amount = BigInt(stroops);
-  const fraction = (amount % XLM_SCALE)
-    .toString()
-    .padStart(7, '0')
-    .replace(/0+$/, '');
-  return (amount / XLM_SCALE).toString() + (fraction ? ',' + fraction : '');
+// Locale-aware: pt-BR uses "," as decimal separator, en/zh-CN use ".".
+// Stroops are never localized.
+export function formatXlm(stroops, lang = getLang()) {
+  return formatAmount(stroops, lang);
 }
 
 export function billState(bill) {
   const goal = BigInt(bill.goalStroops);
   const paid = BigInt(bill.paidStroops);
   if (goal <= 0n || paid < 0n || paid > goal)
-    throw Error('Saldo do contrato inválido.');
+    throw appError('invalidBalance', 'error.invalidBalance');
+  const statusKey = paid === goal ? 'settled' : paid ? 'partial' : 'open';
   return {
     remaining: goal - paid,
-    status: paid === goal ? 'Quitada' : paid ? 'Parcial' : 'Em aberto',
+    status: t('status.' + statusKey),
+    statusKey,
     percent: Number((paid * 100n) / goal),
   };
 }
@@ -40,7 +41,7 @@ export function validateRelease(data) {
     !data.bills.length ||
     !Array.isArray(data.transactions)
   )
-    throw Error('O arquivo de recibos da testnet está indisponível.');
+    throw appError('receiptsUnavailable', 'error.receiptsUnavailable');
   const ids = new Set();
   for (const bill of data.bills) {
     if (
@@ -54,7 +55,7 @@ export function validateRelease(data) {
       !/^\d+$/.test(String(bill.goalStroops)) ||
       !/^\d+$/.test(String(bill.paidStroops))
     )
-      throw Error('Conta de teste inválida no arquivo de recibos.');
+      throw appError('invalidBill', 'error.invalidBill');
     billState(bill);
     ids.add(bill.id);
   }

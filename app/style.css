@@ -18,8 +18,10 @@
   --edge: #39415f;
   --text: #f5efdf;
   --sub: #bbc1d2;
-  --gold: #ffbe76;
-  --aqua: #97d9cf;
+  --gold: #ffd23f;
+  --aqua: #7cc4f5;
+  --red: #e63946;
+  --sky: #2f9be8;
   --px: Pixel, monospace;
   --mono: ui-monospace, 'Courier New', monospace;
   color: var(--text);
@@ -69,7 +71,7 @@ a:focus-visible,
 input:focus-visible,
 select:focus-visible,
 summary:focus-visible {
-  outline: 3px solid #ffdb91;
+  outline: 3px solid #ffd23f;
   outline-offset: 4px;
 }
 svg {
@@ -139,8 +141,8 @@ a {
   place-items: center;
   width: 36px;
   height: 34px;
-  background: #edab6c;
-  box-shadow: 3px 3px 0 #965b4e;
+  background: #ffd23f;
+  box-shadow: 3px 3px 0 #e63946;
   color: #242038;
 }
 .brandtile svg {
@@ -260,7 +262,7 @@ a {
   width: 6px;
   height: 6px;
   background: var(--aqua);
-  box-shadow: 0 0 6px #90e1c7;
+  box-shadow: 0 0 6px #7cc4f5;
 }
 .coords {
   right: 18px;
@@ -365,7 +367,7 @@ a {
   --accent: var(--gold);
   background: linear-gradient(110deg, #332a38, #252438);
   border: 1px solid #765749;
-  border-top: 3px solid #d19061;
+  border-top: 3px solid #e63946;
   box-shadow: 3px 3px 0 #0a0d19;
   color: var(--text);
   display: flex;
@@ -377,7 +379,7 @@ a {
 .role-card.donor {
   --accent: var(--aqua);
   border-color: #456b72;
-  border-top-color: #82bcb8;
+  border-top-color: #2f9be8;
   background: linear-gradient(110deg, #21343c, #202b3d);
 }
 .role-card:hover,
@@ -393,13 +395,13 @@ a {
   flex-shrink: 0;
   width: 86px;
   height: 95px;
-  border: 2px solid #a77761;
+  border: 2px solid #e63946;
   background: repeating-linear-gradient(0deg, #604957 0 3px, #594452 3px 6px);
   box-shadow: 2px 2px 0 #0b1225;
   overflow: hidden;
 }
 .portrait.donor {
-  border-color: #739c9d;
+  border-color: #2f9be8;
   background: repeating-linear-gradient(0deg, #3c626f 0 3px, #375b69 3px 6px);
 }
 .portrait img {
@@ -476,12 +478,12 @@ a {
   padding: 8px 12px;
 }
 .switcher .selected {
-  background: #564038;
-  color: #ffe1ac;
+  background: #6b5310;
+  color: #ffe680;
 }
 .switcher .selected.donor {
-  background: #2d5159;
-  color: #b8f3e6;
+  background: #0b4a6f;
+  color: #bfe3ff;
 }
 .journey-title {
   display: flex;
@@ -638,12 +640,12 @@ fieldset legend {
 .primary {
   padding: 10px 17px;
   background: var(--gold);
-  color: #231f30;
-  box-shadow: 3px 3px 0 #8c6155;
+  color: #14213d;
+  box-shadow: 3px 3px 0 #e63946;
 }
 .primary.aqua {
   background: var(--aqua);
-  box-shadow: 3px 3px 0 #527d81;
+  box-shadow: 3px 3px 0 #0b62a8;
 }
 .secondary {
   background: #252d47;
@@ -671,7 +673,7 @@ fieldset legend {
 }
 .notice.err {
   background: #432e39;
-  border-color: #f6a57d;
+  border-color: #e63946;
   color: #ffe0ce;
 }
 .confirm {
@@ -1084,4 +1086,30 @@ fieldset legend {
     animation-duration: 0.001ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+
+/* Language selector (shared by the voting app footer and the payments bar). */
+.pay-lang {
+  display: flex;
+  gap: 4px;
+}
+.pay-lang button {
+  background: transparent;
+  color: inherit;
+  border: 2px solid currentColor;
+  border-radius: 4px;
+  padding: 3px 8px;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.pay-lang button.active {
+  background: #ffd23f;
+  color: #14213d;
+  border-color: #ffd23f;
+}
+.pay-lang button:focus-visible {
+  outline: 3px solid #e63946;
+  outline-offset: 2px;
 }
