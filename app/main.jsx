@@ -925,6 +925,14 @@ function App() {
       <footer className="shell bottom">
         <span>✦ &nbsp; LIFELINE STELLAR</span>
         <span>{t('fictionalNote')}</span>
+        <a
+          className="plain"
+          href="demo/Vila-Estelar-Demo-Day-EN.pdf"
+          target="_blank"
+          rel="noreferrer"
+        >
+          {t('demoDayDeck')} <ExternalLink size={14} />
+        </a>
       </footer>
     </div>
   );
