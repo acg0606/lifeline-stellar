@@ -92,7 +92,7 @@ jobs:
     name: Five household bills in a real browser
     needs: verify
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -114,9 +114,14 @@ jobs:
           server=$!
           trap 'kill "$server"' EXIT
           for attempt in {1..30}; do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          # English-default UI first, then the Portuguese UI (?lang=pt-BR) so both
+          # language paths judges and families may use stay covered.
           PLAYWRIGHT_MODULE="$RUNNER_TEMP/household-test/node_modules/playwright" node scripts/qa-household.cjs
+          QA_LANG=pt-BR CAPTURE_DIR=household-evidence-pt PLAYWRIGHT_MODULE="$RUNNER_TEMP/household-test/node_modules/playwright" node scripts/qa-household.cjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: household-screens
-          path: household-evidence/
+          path: |
+            household-evidence/
+            household-evidence-pt/
           if-no-files-found: error
