@@ -3,6 +3,7 @@ import { createHashers, field } from '../../circuits/hash.mjs';
 import key from './key.json';
 export { inviteURL } from './invite.js';
 import { billLabels, MAX_TESTNET_BILLS } from './bills.js';
+import { t } from './i18n.js';
 
 const { member, parent, pair } = createHashers(constants);
 const encoder = new TextEncoder();
@@ -74,7 +75,7 @@ export async function prove(c, seat, choice, weight) {
     weight > seat.allowance ||
     !Number.isInteger(choice) || choice < 0 || choice >= c.commitments.length
   )
-    throw Error('Confira a rodada, a despesa e os créditos.');
+    throw Error(t('checkRound'));
   const { groth16 } = await import('snarkjs');
   const ballot = await groth16.fullProve(
     { ...seat, cycle: c.cycle, need: c.commitments[choice], weight },
@@ -93,12 +94,12 @@ export async function prove(c, seat, choice, weight) {
     w !== String(weight) ||
     !(await groth16.verify(key, ballot.publicSignals, ballot.proof))
   )
-    throw Error('A credencial não passou na verificação.');
+    throw Error(t('credentialFailed'));
   return ballot;
 }
 export async function readInvite(hash) {
   if (!hash.startsWith('#entrada=') || hash.length > 65536)
-    throw Error('Convite inválido.');
+    throw Error(t('inviteInvalid'));
   const data = JSON.parse(
     new TextDecoder().decode(
       Uint8Array.from(
@@ -137,7 +138,7 @@ export async function readInvite(hash) {
     seat.siblings?.length !== 2 ||
     !seat.siblings.every(numeric)
   )
-    throw Error('Convite inválido.');
+    throw Error(t('inviteInvalid'));
   if (data.v === 2) billLabels(needs);
   let leaf = member(BigInt(seat.secret), 100);
   seat.siblings.forEach((s, i) => {
@@ -151,7 +152,7 @@ export async function readInvite(hash) {
       (v, i) => v !== commitments[i],
     )
   )
-    throw Error('Credencial ou despesas inconsistentes.');
+    throw Error(t('credentialMismatch'));
   return {
     name,
     needs,

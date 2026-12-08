@@ -17,6 +17,7 @@ import { buildVerifyProofBindingArgs } from '@caatinga/zk/browser';
 import vk from './key.json';
 import { hex, kitURL } from './round';
 import { MAX_TESTNET_BILLS } from './bills';
+import { t } from './i18n';
 
 const server = new rpc.Server('https://soroban-testnet.stellar.org');
 const u256 = (n) => nativeToScVal(BigInt(n), { type: 'u256' });
@@ -24,21 +25,21 @@ const network = Networks.TESTNET;
 const codes = new Map();
 function multi(c) {
   const version = c.contractVersion ?? 1;
-  if (version !== 1 && version !== 2) throw Error('Versão de contrato desconhecida.');
+  if (version !== 1 && version !== 2) throw Error(t('unknownVersion'));
   if (version === 1 && c.commitments.length !== 2)
-    throw Error('O contrato antigo exige duas contas.');
+    throw Error(t('oldContractTwo'));
   if (version === 2 && (c.commitments.length < 1 || c.commitments.length > MAX_TESTNET_BILLS))
-    throw Error(`A testnet aceita entre 1 e ${MAX_TESTNET_BILLS} contas por rodada.`);
+    throw Error(t('testnetRange', { max: MAX_TESTNET_BILLS }));
   return version === 2;
 }
 async function verifier(c) {
   const file = multi(c) ? 'verifier-v2.wasm' : 'verifier.wasm';
   if (!codes.has(file)) {
     const result = await fetch(kitURL(file));
-    if (!result.ok) throw Error('Não foi possível carregar o contrato.');
+    if (!result.ok) throw Error(t('loadContractFail'));
     const wasm = Buffer.from(await result.arrayBuffer());
     if (wasm.length < 8 || wasm.readUInt32BE(0) !== 0x0061736d)
-      throw Error('Verificador indisponível.');
+      throw Error(t('verifierDown'));
     codes.set(file, { wasm, digest: hash(wasm) });
   }
   return codes.get(file);
@@ -55,12 +56,12 @@ async function signer(role, notify) {
     new xdr.LedgerKeyAccount({ accountId: account.xdrPublicKey() }),
   );
   if (!(await server.getLedgerEntries(key)).entries.length) {
-    notify('Ativando sua conta de teste…');
+    notify(t('activatingAccount'));
     const response = await fetch(
       'https://friendbot.stellar.org/?addr=' + account.publicKey(),
     );
     if (!response.ok && !(await server.getLedgerEntries(key)).entries.length)
-      throw Error('O Friendbot está indisponível. Tente de novo em instantes.');
+      throw Error(t('friendbotDown'));
   }
   return account;
 }
@@ -76,9 +77,7 @@ async function send(account, operation) {
   prepared.sign(account);
   const submission = await server.sendTransaction(prepared);
   if (!['PENDING', 'DUPLICATE'].includes(submission.status))
-    throw Error(
-      'A rede não aceitou a transação. Atualize a rodada e tente novamente.',
-    );
+throw Error(t('networkRejected'));
   for (let i = 0; i < 35; i++) {
     await new Promise((resolve) => setTimeout(resolve, 1800));
     const result = await server.getTransaction(submission.hash);
@@ -88,11 +87,9 @@ async function send(account, operation) {
         value: result.returnValue && scValToNative(result.returnValue),
       };
     if (result.status === 'FAILED')
-      throw Error('A execução falhou na testnet. Atualize o resultado.');
+      throw Error(t('execFailed'));
   }
-  throw Error(
-    'A confirmação está demorando. Atualize a rodada antes de repetir.',
-  );
+throw Error(t('confirmSlow'));
 }
 async function instance(id, c) {
   const entries = (
@@ -101,9 +98,7 @@ async function instance(id, c) {
   if (!entries.length) return null;
   const item = entries[0].val.contractData().val().instance();
   if (hex(item.executable().wasmHash()) !== hex((await verifier(c)).digest))
-    throw Error(
-      'O contrato do convite não corresponde ao verificador do jogo.',
-    );
+throw Error(t('inviteContractMismatch'));
   const row = item
     .storage()
     ?.find(
@@ -119,13 +114,13 @@ function state(round, c) {
     String(round.cycle) !== String(c.cycle) ||
     String(round.root) !== c.root
   )
-    throw Error('A rodada na rede não corresponde ao círculo.');
+    throw Error(t('roundMismatch'));
   const needs = multi(c) ? round.needs : [round.first, round.second];
   const tally = multi(c) ? round.totals : [round.first_total, round.second_total];
   if (!Array.isArray(needs) || !Array.isArray(tally) ||
       needs.length !== c.commitments.length || tally.length !== needs.length ||
       needs.some((need, i) => String(need) !== c.commitments[i]))
-    throw Error('As contas na rede não correspondem ao círculo.');
+    throw Error(t('billsMismatch'));
   return {
     open: round.open,
     spent: round.spent.map(String),
@@ -167,14 +162,14 @@ export async function publish(c, notify) {
       new xdr.LedgerKeyContractCode({ hash: digest }),
     );
     if (!(await server.getLedgerEntries(key)).entries.length) {
-      notify('Enviando o verificador…');
+      notify(t('sendingVerifier'));
       await send(account, Operation.uploadContractWasm({ wasm }));
     }
-    notify('Criando o contrato do círculo…');
+    notify(t('creatingContract'));
     await send(account, op);
   }
   if (!found?.round) {
-    notify('Abrindo a votação na Stellar…');
+    notify(t('openingVote'));
     await send(
       account,
       new Contract(id).call(
@@ -194,7 +189,7 @@ export async function publish(c, notify) {
 export async function cast(c, ballot, notify) {
   const current = await readRound(c);
   if (!current.open || current.spent.includes(ballot.publicSignals[1]))
-    throw Error('Rodada encerrada ou credencial já usada. Atualize o placar.');
+    throw Error(t('roundClosedOrUsed'));
   const account = await signer('donor', notify);
   const args = buildVerifyProofBindingArgs({ ...ballot, vk });
   const proof = xdr.ScVal.scvMap(
@@ -206,7 +201,7 @@ export async function cast(c, ballot, notify) {
         }),
     ),
   );
-  notify('Aguardando confirmação na Stellar…');
+  notify(t('waitingConfirm'));
   const result = await send(
     account,
     new Contract(c.contractId).call(
@@ -216,11 +211,7 @@ export async function cast(c, ballot, notify) {
     ),
   );
   if (result.value?.[0] !== 'Counted')
-    throw Error(
-      'O contrato recusou o voto (' +
-        String(result.value?.[0] || 'desconhecido') +
-        '). Atualize a rodada.',
-    );
+throw Error(t('voteRefused', { result: String(result.value?.[0] || 'desconhecido') }));
   return result.hash;
 }
 export async function close(c, notify) {
