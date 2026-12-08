@@ -2,15 +2,15 @@
 & {
   --night: #131734;
   --navy: #1d3263;
-  --blue: #264f86;
-  --copper: #cb8554;
-  --gold: #f4c592;
+  --blue: #2f9be8;
+  --copper: #e63946;
+  --gold: #ffd23f;
   --paper: #f6f5f2;
   --surface: #fffefa;
   --line: #d7d9df;
   --muted: #4f5b70;
   --wash: #e9eef4;
-  --focus: #245caa;
+  --focus: #0b62a8;
   --valid: #165e50;
   --invalid: #923c29;
   color: var(--night);
@@ -57,7 +57,7 @@ section[tabindex]:focus:not(:focus-visible) { outline: none; }
 h1 { font-size: clamp(43px,4.9vw,71px); font-weight: 650; letter-spacing: -.065em; line-height: 1.1; margin: 13px 0 10px; }
 .hero-description { color: #e0e4f1; font-size: 15px; max-width: 40ch; line-height: 1.6; }
 .hero-action { width: fit-content; gap: 17px; min-height: 44px; padding: 10px 15px; margin-top: 19px; border-radius: 8px; background: var(--gold); color: var(--night); font-weight: 800; font-size: 13px; }
-.hero-action:hover { background: #ffdcaf; }
+.hero-action:hover { background: #ffe680; }
 .round-picker { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin: 20px 0 12px; }
 .round-picker label { color: var(--navy); font-size: 14px; font-weight: 750; }
 .round-picker select { border: 1px solid #aeb4bf; background: var(--surface); color: var(--night); border-radius: 8px; min-height: 44px; max-width: 100%; padding: 7px 12px; font: inherit; font-size: 14px; }

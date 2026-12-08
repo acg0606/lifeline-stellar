@@ -14,8 +14,16 @@ import {
 } from 'lucide-react';
 import { billRanking } from '../game/bills';
 import { load } from '../game/store';
-import harbor from '../assets/harbor.webp';
+import vilaHq from './assets/vila-hq.svg';
 import { billState, formatXlm, parseXlm, validateRelease } from './amounts.js';
+import {
+  EVIDENCE_URL,
+  appError,
+  decimalSeparator,
+  t,
+  useLanguage,
+} from './i18n.js';
+import LanguageSelector from './LanguageSelector.jsx';
 import './payments.css';
 
 const ledger = () => import('./stellar.js');
@@ -26,14 +34,6 @@ const releaseUrl = new URL(
 ).href;
 const sessionKey = 'lifeline.testnet.payments.v1';
 const compact = (address) => address.slice(0, 8) + '…' + address.slice(-8);
-const labels = {
-  'open-bill-1': 'Cadastro da conta de energia',
-  'open-bill-2': 'Cadastro de medicamentos',
-  'partial-payment': 'Contribuição parcial',
-  'final-payment': 'Quitação do saldo',
-  deploy: 'Implantação do contrato',
-  'upload-wasm': 'Publicação do código do contrato',
-};
 function session() {
   try {
     return JSON.parse(sessionStorage.getItem(sessionKey) || '{}');
@@ -50,24 +50,23 @@ function localRanking() {
     return null;
   }
 }
+// Only translated application errors are shown; raw RPC text never leaks.
 function failure(error, fallback) {
-  const message = error?.message || '';
-  return /^(O |A |Use |Conta |Saldo )/.test(message) && message.length <= 180
-    ? message
-    : fallback;
+  return error?.isAppError && error.message ? error.message : fallback;
 }
 function WalletPanel({ wallet, busy, activate }) {
   return wallet ? (
     <div className="pay-wallet ready">
       <Wallet size={17} />
       <span>
-        Carteira de teste · <code>{compact(wallet)}</code>
+        {t('wallet.test')}
+        <code>{compact(wallet)}</code>
       </span>
       <a
         href={explorer + '/account/' + wallet}
         target="_blank"
         rel="noreferrer"
-        aria-label="Ver carteira na testnet"
+        aria-label={t('wallet.view')}
       >
         <ExternalLink size={15} />
       </a>
@@ -76,8 +75,8 @@ function WalletPanel({ wallet, busy, activate }) {
     <div className="pay-wallet">
       <Wallet size={21} />
       <div>
-        <strong>Carteira de demonstração</strong>
-        <small>O Friendbot fornece XLM de teste. A chave fica nesta aba.</small>
+        <strong>{t('wallet.demo')}</strong>
+        <small>{t('wallet.demoNote')}</small>
       </div>
       <button
         type="button"
@@ -85,7 +84,7 @@ function WalletPanel({ wallet, busy, activate }) {
         disabled={busy}
         onClick={activate}
       >
-        Ativar carteira
+        {t('wallet.activate')}
       </button>
     </div>
   );
@@ -94,22 +93,25 @@ function Receipts({ release, local }) {
   const entries = [
     ...local.map((r) => ({
       ...r,
-      title: 'Sua contribuição · ' + formatXlm(r.amount) + ' XLM',
+      title: t('receipts.yours', { amount: formatXlm(r.amount) }),
     })),
     ...(release?.transactions || [])
       .filter((r) => r.status === 'SUCCESS' && /^[0-9a-f]{64}$/.test(r.hash))
-      .map((r) => ({ ...r, title: labels[r.label] || r.method || r.label })),
+      .map((r) => ({
+        ...r,
+        title: t('receipt.label.' + r.label) || r.method || r.label,
+      })),
   ];
   return (
-    <section className="pay-panel pay-receipts" aria-label="Recibos da testnet">
+    <section className="pay-panel pay-receipts" aria-label={t('receipts.title')}>
       <div className="pay-panel-title">
         <div>
-          <span className="pay-kicker">SOROBAN</span>
-          <h2>Recibos da testnet</h2>
+          <span className="pay-kicker">{t('receipts.kicker')}</span>
+          <h2>{t('receipts.title')}</h2>
         </div>
         {release && (
           <a href={releaseUrl} target="_blank" rel="noreferrer">
-            Dados da rodada <ExternalLink size={14} />
+            {t('receipts.data')} <ExternalLink size={14} />
           </a>
         )}
       </div>
@@ -132,7 +134,7 @@ function Receipts({ release, local }) {
                 href={explorer + '/tx/' + r.hash}
                 target="_blank"
                 rel="noreferrer"
-                aria-label={'Abrir transação ' + r.title}
+                aria-label={t('receipts.openTx') + r.title}
               >
                 <ArrowUpRight size={18} />
               </a>
@@ -140,13 +142,14 @@ function Receipts({ release, local }) {
           ))}
         </ul>
       ) : (
-        <p>Os recibos confirmados aparecerão aqui quando a rodada carregar.</p>
+        <p>{t('receipts.empty')}</p>
       )}
     </section>
   );
 }
 
 export default function Payments() {
+  useLanguage();
   const [release, setRelease] = useState(null);
   const [bills, setBills] = useState([]);
   const [selected, setSelected] = useState(null);
@@ -154,6 +157,7 @@ export default function Payments() {
   const [live, setLive] = useState(false);
   const [busy, setBusy] = useState('');
   const [notice, setNotice] = useState('');
+  const [preflight, setPreflight] = useState(false);
   const [loading, setLoading] = useState(true);
   const [wallet, setWallet] = useState('');
   const [saved, setSaved] = useState(session);
@@ -181,7 +185,7 @@ export default function Payments() {
     try {
       const response = await fetch(releaseUrl, { cache: 'no-store' });
       if (!response.ok)
-        throw Error('O arquivo de recibos da testnet está indisponível.');
+        throw appError('receiptsUnavailable', 'error.receiptsUnavailable');
       snapshot = validateRelease(await response.json());
       if (id !== wave.current) return;
       setRelease(snapshot);
@@ -201,9 +205,7 @@ export default function Payments() {
     } catch (error) {
       if (id === wave.current)
         setNotice(
-          snapshot
-            ? 'Exibindo o saldo registrado nos recibos. Atualize para consultar o saldo ao vivo e contribuir.'
-            : 'Ainda não foi possível carregar os dados desta rodada. Tente atualizar.',
+          snapshot ? t('notice.snapshot') : t('notice.loadFailed'),
         );
     } finally {
       if (id === wave.current) setLoading(false);
@@ -220,15 +222,16 @@ export default function Payments() {
     working.current = true;
     setBusy(message);
     setNotice('');
+    setPreflight(false);
     try {
       await action();
     } catch (error) {
+      if (error?.code === 'exceedsOpen' || error?.code === 'exceedsLive')
+        setPreflight(true);
       setNotice(
         failure(
           error,
-          session().pending
-            ? 'O envio aguarda confirmação. Confira a transação antes de tentar de novo.'
-            : 'A testnet não respondeu. Atualize os saldos e tente novamente.',
+          session().pending ? t('notice.pending') : t('notice.offline'),
         ),
       );
     } finally {
@@ -237,17 +240,17 @@ export default function Payments() {
     }
   }
   function activate() {
-    run('Ativando a carteira com o Friendbot…', async () => {
+    run(t('busy.activating'), async () => {
       const api = await ledger();
       if (!walletRef.current) walletRef.current = api.makeWallet();
       await api.fundWallet(walletRef.current);
       setWallet(walletRef.current.publicKey());
-      setNotice('Carteira de teste pronta para contribuir.');
+      setNotice(t('notice.walletReady'));
     });
   }
   async function finish(result, entry) {
     if (result.status === 'PENDING') {
-      setNotice('Enviada. Aguardando o próximo ledger.');
+      setNotice(t('notice.sent'));
       return;
     }
     if (result.status === 'SUCCESS') {
@@ -261,25 +264,23 @@ export default function Payments() {
       }));
       setAmount('');
       await refresh();
-      setNotice('Contribuição confirmada na Stellar Testnet.');
+      setNotice(t('notice.confirmed'));
     } else {
       persist((s) => ({ ...s, pending: null }));
       await refresh();
       setNotice(
-        result.status === 'EXPIRED'
-          ? 'A transação expirou. Confira o saldo antes de um novo envio.'
-          : 'A transação falhou na testnet. Confira o saldo antes de tentar novamente.',
+        result.status === 'EXPIRED' ? t('notice.expired') : t('notice.failed'),
       );
     }
   }
   function contribute(e) {
     e.preventDefault();
-    run('Enviando e conferindo o ledger…', async () => {
+    run(t('busy.sending'), async () => {
       if (session().pending?.contractId === release?.contractId)
-        throw Error('A transação anterior ainda está pendente.');
+        throw appError('pendingTx', 'error.pendingTx');
       const value = parseXlm(amount);
       if (!live || !wallet || !active || value > state.remaining)
-        throw Error('O valor precisa caber no saldo aberto.');
+        throw appError('exceedsOpen', 'error.exceedsOpen');
       let entry;
       const result = await (
         await ledger()
@@ -291,13 +292,14 @@ export default function Payments() {
     });
   }
   function checkPending() {
-    run('Consultando a transação…', async () => {
+    run(t('busy.checking'), async () => {
       const entry = session().pending;
       if (entry) await finish(await (await ledger()).confirm(entry, 3), entry);
     });
   }
   const selectedStatus = state?.status;
   const leaders = ranking?.rows.filter((row) => row.rank === 1) || [];
+  // Bill labels are family data: matched by exact label, never translated.
   const matches = bills.filter((bill) =>
     leaders.some(
       (row) =>
@@ -311,6 +313,7 @@ export default function Payments() {
     setSelected(bill.id);
     setAmount('');
     setNotice('');
+    setPreflight(false);
     paymentForm.current?.scrollIntoView({ block: 'center' });
     paymentForm.current?.focus({ preventScroll: true });
   }
@@ -324,30 +327,31 @@ export default function Payments() {
             </span>{' '}
             Lifeline <b>Stellar</b>
           </div>
-          <a className="pay-nav" href="#vila">
-            Vila Estelar <ArrowUpRight size={16} />
-          </a>
+          <div className="pay-bar-right">
+            <LanguageSelector />
+            <a className="pay-nav" href="#vila">
+              {t('app.openVillage')} <ArrowUpRight size={16} />
+            </a>
+          </div>
         </div>
       </header>
       <div className="pay-inner pay-content">
         <section className="pay-hero">
           <div className="pay-hero-copy">
             <span className="pay-kicker">
-              <Radio size={14} /> STELLAR TESTNET
+              <Radio size={14} /> {t('hero.kicker')}
             </span>
-            <h1>Apoie uma conta.</h1>
-            <p>
-              O círculo escolhe as prioridades. Você pode contribuir para uma
-              conta, acompanhar o saldo e verificar a transferência ao credor.
-            </p>
+            <h1>{t('hero.title')}</h1>
+            <p>{t('hero.text')}</p>
             <span className="pay-test">
-              <CircleDollarSign size={16} /> XLM de teste · sem dinheiro real
+              <CircleDollarSign size={16} /> {t('hero.test')}
             </span>
           </div>
           <div
             className="pay-art"
-            aria-hidden="true"
-            style={{ backgroundImage: 'url(' + harbor + ')' }}
+            role="img"
+            aria-label="Lia and Nico, neighbours from Vila Estelar, turning a pile of bills into a plan."
+            style={{ backgroundImage: 'url(' + vilaHq + ')' }}
           />
         </section>
         <section className="pay-priority">
@@ -358,18 +362,18 @@ export default function Payments() {
             <strong>
               {ranking
                 ? (leaders.length === 1
-                    ? 'Prioridade do seu círculo: '
-                    : 'Empate na votação: ') +
+                    ? t('priority.one')
+                    : t('priority.tie')) +
                   leaders.map((row) => row.label).join(' · ')
-                : 'Priorize suas contas com o círculo'}
+                : t('priority.none')}
             </strong>
             <small>
               {ranking
-                ? ranking.name +
-                  ' · ' +
-                  ranking.rows[0].credits +
-                  ' créditos de voto. Os créditos organizam a lista.'
-                : 'Cadastre as despesas e vote na Vila. Aqui, escolha uma conta publicada para contribuir em XLM de teste.'}
+                ? t('priority.votes', {
+                    name: ranking.name,
+                    credits: ranking.rows[0].credits,
+                  })
+                : t('priority.empty')}
             </small>
             {matches.length > 0 && (
               <div className="pay-matches">
@@ -380,42 +384,43 @@ export default function Payments() {
                     disabled={!!busy}
                     onClick={() => showPublished(bill)}
                   >
-                    Ver conta publicada · {bill.label}{' '}
-                    <ChevronRight size={14} />
+                    {t('priority.viewPublished')}
+                    {bill.label} <ChevronRight size={14} />
                   </button>
                 ))}
               </div>
             )}
           </div>
           <a href="#vila">
-            Abrir votação <ArrowRight size={16} />
+            {t('priority.openVoting')} <ArrowRight size={16} />
           </a>
         </section>
         <div className="pay-columns">
           <section className="pay-panel">
             <div className="pay-panel-title">
               <div>
-                <span className="pay-kicker">CONTAS PUBLICADAS</span>
-                <h2>Escolha uma conta</h2>
+                <span className="pay-kicker">{t('bills.kicker')}</span>
+                <h2>{t('bills.title')}</h2>
               </div>
               <button
                 className="pay-refresh"
                 disabled={loading || !!busy}
                 onClick={() => {
                   setNotice('');
+                  setPreflight(false);
                   refresh();
                 }}
-                aria-label="Atualizar saldos"
+                aria-label={t('bills.refresh')}
               >
                 <RefreshCw size={18} />
               </button>
             </div>
             <p className="pay-source">
               {loading
-                ? 'Consultando a Stellar Testnet…'
+                ? t('bills.loading')
                 : live
-                  ? 'Saldo consultado no contrato'
-                  : 'Saldo do registro de evidência'}
+                  ? t('bills.live')
+                  : t('bills.snapshot')}
             </p>
             <div className="pay-bills">
               {bills.map((b) => {
@@ -432,11 +437,12 @@ export default function Payments() {
                       setSelected(b.id);
                       setAmount('');
                       setNotice('');
+                      setPreflight(false);
                     }}
                   >
                     <span className="pay-row-main">
                       <strong>{b.label}</strong>
-                      <span className={'pay-chip s' + row.status.charAt(0)}>
+                      <span className={'pay-chip s-' + row.statusKey}>
                         {row.status}
                       </span>
                     </span>
@@ -445,8 +451,10 @@ export default function Payments() {
                     </span>
                     <span className="pay-row-foot">
                       <span>
-                        {formatXlm(b.paidStroops)} de {formatXlm(b.goalStroops)}{' '}
-                        XLM
+                        {t('bills.of', {
+                          paid: formatXlm(b.paidStroops),
+                          goal: formatXlm(b.goalStroops),
+                        })}
                       </span>
                       <ChevronRight size={16} />
                     </span>
@@ -461,7 +469,7 @@ export default function Payments() {
                 target="_blank"
                 rel="noreferrer"
               >
-                Ver contrato Soroban <ExternalLink size={14} />
+                {t('bills.contract')} <ExternalLink size={14} />
               </a>
             )}
           </section>
@@ -470,18 +478,18 @@ export default function Payments() {
             ref={paymentForm}
             tabIndex={-1}
           >
-            <span className="pay-kicker">CONTRIBUIÇÃO EM XLM DE TESTE</span>
-            <h2>{active?.label || 'Contribuir'}</h2>
+            <span className="pay-kicker">{t('contribute.kicker')}</span>
+            <h2>{active?.label || t('contribute.title')}</h2>
             {active && (
               <>
                 <div className="pay-due">
-                  <span>Saldo em aberto</span>
+                  <span>{t('contribute.due')}</span>
                   <strong>
                     {formatXlm(state.remaining)} <small>XLM</small>
                   </strong>
                 </div>
                 <div className="pay-recipient">
-                  <span>Credor na testnet</span>
+                  <span>{t('contribute.recipient')}</span>
                   <a
                     href={
                       explorer +
@@ -508,11 +516,11 @@ export default function Payments() {
                     />
                     <form onSubmit={contribute} className="pay-form">
                       <label>
-                        Valor da contribuição (XLM)
+                        {t('contribute.amount')}
                         <input
                           inputMode="decimal"
                           name="contribution"
-                          placeholder="0,00"
+                          placeholder={'0' + decimalSeparator() + '00'}
                           required
                           autoComplete="off"
                           disabled={!!busy || !!pending}
@@ -530,13 +538,14 @@ export default function Payments() {
                           !amount.trim()
                         }
                       >
-                        Enviar XLM de teste <ArrowRight size={18} />
+                        {t('contribute.send')} <ArrowRight size={18} />
                       </button>
                     </form>
                   </>
                 ) : (
                   <div className="pay-done">
-                    <Check size={18} /> {selectedStatus} · saldo em aberto zero.
+                    <Check size={18} /> {selectedStatus}
+                    {t('contribute.done')}
                   </div>
                 )}
               </>
@@ -546,6 +555,15 @@ export default function Payments() {
         {(busy || notice || pending) && (
           <div className="pay-notice" role="status" aria-live="polite">
             {busy || notice}
+            {preflight && (
+              <div className="pay-preflight">
+                <strong>{t('preflight.title')}</strong>
+                <p>{t('preflight.text')}</p>
+                <a href={EVIDENCE_URL} target="_blank" rel="noreferrer">
+                  {t('preflight.link')} <ExternalLink size={14} />
+                </a>
+              </div>
+            )}
             {pending && (
               <div>
                 <a
@@ -553,14 +571,14 @@ export default function Payments() {
                   target="_blank"
                   rel="noreferrer"
                 >
-                  Ver envio <ExternalLink size={14} />
+                  {t('action.viewSend')} <ExternalLink size={14} />
                 </a>
                 <button
                   className="pay-secondary"
                   disabled={!!busy}
                   onClick={checkPending}
                 >
-                  Conferir envio
+                  {t('action.checkSend')}
                 </button>
               </div>
             )}

@@ -11,6 +11,7 @@ import {
   scValToNative,
 } from '@stellar/stellar-sdk/minimal';
 import { billState } from './amounts.js';
+import { appError } from './i18n.js';
 
 const server = new rpc.Server('https://soroban-testnet.stellar.org');
 const networkPassphrase = Networks.TESTNET;
@@ -32,7 +33,7 @@ async function read(source, contract, method, args = []) {
     invoke(source, contract, method, args),
   );
   if (!rpc.Api.isSimulationSuccess(result) || !result.result?.retval)
-    throw Error('O contrato não respondeu à consulta. Atualize os saldos.');
+    throw appError('noResponse', 'error.noResponse');
   return scValToNative(result.result.retval);
 }
 
@@ -44,9 +45,7 @@ async function readBill(source, contract, bill) {
     String(raw.recipient) !== bill.recipient ||
     String(raw.goal) !== String(bill.goalStroops)
   )
-    throw Error(
-      'O credor ou o valor cadastrado diverge do registro na testnet.',
-    );
+    throw appError('recipientMismatch', 'error.recipientMismatch');
   const verified = { ...bill, paidStroops: String(raw.paid) };
   billState(verified);
   return verified;
@@ -54,16 +53,16 @@ async function readBill(source, contract, bill) {
 
 async function verifiedSource(release) {
   if (release.assetContractId !== nativeAsset)
-    throw Error('A conta precisa usar XLM nativo da testnet.');
+    throw appError('nativeOnly', 'error.nativeOnly');
   const [details, source] = await Promise.all([
     server.getNetwork(),
     server.getAccount(release.actors.admin),
   ]);
   if (details.passphrase !== networkPassphrase)
-    throw Error('A rede consultada não é a Stellar Testnet.');
+    throw appError('wrongNetwork', 'error.wrongNetwork');
   const contract = new Contract(release.contractId);
   if (String(await read(source, contract, 'asset')) !== nativeAsset)
-    throw Error('O contrato não utiliza XLM nativo da testnet.');
+    throw appError('notNative', 'error.notNative');
   return { source, contract };
 }
 
@@ -97,21 +96,17 @@ export async function fundWallet(wallet) {
       if (i < 7) await sleep(1300);
     }
   }
-  throw Error(
-    'O Friendbot não ativou a carteira. Tente novamente em instantes.',
-  );
+  throw appError('friendbot', 'error.friendbot');
 }
 
 export async function submit(release, bill, amount, wallet, savePending) {
   const { source, contract } = await verifiedSource(release);
   const current = await readBill(source, contract, bill);
   if (amount <= 0n || amount > billState(current).remaining)
-    throw Error(
-      'O valor supera o saldo atual. Atualize a conta e ajuste a contribuição.',
-    );
+    throw appError('exceedsLive', 'error.exceedsLive');
   const donor = wallet.publicKey();
   if (donor === bill.recipient)
-    throw Error('O doador e o credor precisam ser diferentes.');
+    throw appError('selfPayment', 'error.selfPayment');
   const operation = invoke(await server.getAccount(donor), contract, 'pay', [
     new Address(donor).toScVal(),
     nativeToScVal(bill.id, { type: 'u32' }),

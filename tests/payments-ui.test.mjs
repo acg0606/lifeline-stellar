@@ -6,6 +6,7 @@ import {
   billState,
   validateRelease,
 } from '../app/payments/amounts.js';
+import { setLang } from '../app/payments/i18n.js';
 
 test('test XLM input stays exact through seven decimals and rejects unsupported amounts', () => {
   for (const [input, stroops] of [
@@ -20,15 +21,18 @@ test('test XLM input stays exact through seven decimals and rejects unsupported 
     assert.throws(() => parseXlm(invalid));
 });
 test('ledger positions distinguish open, partial and paid; inconsistent balances cannot be spent', () => {
+  // Status labels follow the current language; pin pt-BR for these assertions.
+  setLang('pt-BR');
   const bill = { goalStroops: '30000000' };
-  for (const [paidStroops, remaining, status] of [
-    ['0', 30000000n, 'Em aberto'],
-    ['10000000', 20000000n, 'Parcial'],
-    ['30000000', 0n, 'Quitada'],
+  for (const [paidStroops, remaining, status, statusKey] of [
+    ['0', 30000000n, 'Em aberto', 'open'],
+    ['10000000', 20000000n, 'Parcial', 'partial'],
+    ['30000000', 0n, 'Quitada', 'settled'],
   ])
     assert.deepEqual(billState({ ...bill, paidStroops }), {
       remaining,
       status,
+      statusKey,
       percent: Number((BigInt(paidStroops) * 100n) / 30000000n),
     });
   assert.throws(() => billState({ ...bill, paidStroops: '30000001' }));

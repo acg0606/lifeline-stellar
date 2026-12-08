@@ -20,6 +20,8 @@ import {
 } from './game/round';
 import { MAX_TESTNET_BILLS, privateBill, recordPayment } from './game/bills';
 import { change, load, watch } from './game/store';
+import { t, useLanguage } from './payments/i18n.js';
+import LanguageSelector from './payments/LanguageSelector.jsx';
 import { Home, RoleBar, Score, Steps, Title, Top } from './game/design';
 import './style.css';
 const Payments = lazy(() => import('./payments/Payments'));
@@ -285,6 +287,7 @@ function VoteForm({ circle, pledge, busy, submit, revise }) {
   );
 }
 function App() {
+  useLanguage();
   const [data, setData] = useState(load),
     [screen, setScreen] = useState(byHash);
   const [target, setTarget] = useState(''),
@@ -946,12 +949,14 @@ function App() {
       )}
       <footer className="shell bottom">
         <span>✦ &nbsp; LIFELINE STELLAR</span>
-        <a href="#pagamentos">Abrir pagamentos em XLM de teste</a>
+        <LanguageSelector />
+        <a href="#pagamentos">{t('app.openPayments')}</a>
       </footer>
     </div>
   );
 }
 function Entry() {
+  useLanguage();
   const isPayments = () => ['', '#', '#pagamentos'].includes(location.hash);
   const [payments, setPayments] = useState(isPayments);
   useEffect(() => {
@@ -960,7 +965,7 @@ function Entry() {
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
   return payments
-    ? <Suspense fallback={<p role="status">Abrindo pagamentos…</p>}><Payments /></Suspense>
+    ? <Suspense fallback={<p role="status">{t('app.loadingPayments')}</p>}><Payments /></Suspense>
     : <App />;
 }
 createRoot(document.getElementById('root')).render(<Entry />);

@@ -1,0 +1,55 @@
+1
+00:00:00,500 --> 00:00:04,758
+Three bills. One payday. And a choice no
+family should have to make alone.
+
+2
+00:00:10,500 --> 00:00:14,515
+The medicine bill is five test XLM. It is
+still open.
+
+3
+00:00:20,500 --> 00:00:24,376
+Lia asks the question every family asks.
+Where do we start?
+
+4
+00:00:30,500 --> 00:00:33,263
+So she brings the bills to the people she
+trusts.
+
+5
+00:00:40,500 --> 00:00:44,202
+One supporter covers the first XLM. The
+phone lights up.
+
+6
+00:00:50,500 --> 00:00:54,445
+Four left. The plan is working. And the
+family can breathe again.
+
+7
+00:01:00,500 --> 00:01:08,897
+Before the payment, the circle decides. Lia's circle voted, and medicine came
+first. The app shows the priority — and the published bill that matches it.
+
+8
+00:01:18,500 --> 00:01:28,845
+Here is the bill on the Stellar Testnet. Five test XLM, to the registered recipient
+— and nothing has been paid yet. I activate a test wallet. Friendbot funds it in seconds.
+
+9
+00:01:40,500 --> 00:01:47,958
+One XLM. That is the first contribution. The balance drops to four — and here is
+the receipt, on the ledger, for anyone to check.
+
+10
+00:01:58,500 --> 00:02:13,367
+What if someone tries to pay too much? Four XLM and one stroop — one stroop over the balance. The app stops it before
+anything is sent. In the recorded round, the same kind of attempt was rejected in simulation — no fee, no hash, balances unchanged.
+
+11
+00:02:22,500 --> 00:02:45,228
+Now the last four XLM. The balance hits zero. Settled. And here is the second receipt. This is why it fits the track: a real payment problem for families in Brazil, solved with Stellar assets and a
+Soroban contract deployed with Caatinga. A working app, real testnet receipts, and proof that overpayment cannot slip through. That is Vila Estelar Recovery Payments.
+
